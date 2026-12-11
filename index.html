@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Thử micro – Kiểm kê PA2</title>
+<style>
+  :root{
+    --bg:#f6f4ee; --card:#ffffff; --ink:#26302b; --muted:#68736d; --line:#e2ded3;
+    --acc:#2e8b6a; --acc-soft:#e3f3ec; --warn:#f3b23b; --warn-soft:#fff4dc;
+    --bad:#d4574b; --bad-soft:#fbe7e4; --good:#2e8b6a; --key:#f1efe8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:19px;line-height:1.4}
+  header{padding:14px 16px 8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  h1{font-size:22px;margin:0}
+  .badge{font-size:14px;padding:4px 10px;border-radius:99px;background:var(--acc-soft);color:var(--acc);font-weight:600}
+  main{padding:0 12px 40px;max-width:720px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+  .card h2{font-size:18px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  label.f{display:block;font-size:15px;color:var(--muted);margin:8px 0 4px}
+  input,select{font-size:19px;padding:12px;border:2px solid var(--line);border-radius:12px;width:100%;background:#fff;color:var(--ink)}
+  button{font-size:19px;font-weight:600;border:0;border-radius:14px;padding:14px 16px;cursor:pointer;background:var(--key);color:var(--ink);min-height:56px}
+  button:active{transform:scale(.97)}
+  .btn-acc{background:var(--acc);color:#fff}
+  .btn-good{background:var(--good);color:#fff}
+  .btn-bad{background:var(--bad);color:#fff}
+  .btn-line{background:#fff;border:2px solid var(--line)}
+  .grow{flex:1}
+  .checks{list-style:none;padding:0;margin:0}
+  .checks li{padding:8px 0;border-bottom:1px dashed var(--line);display:flex;gap:10px;align-items:flex-start;font-size:17px}
+  .checks li:last-child{border:0}
+  .ic{width:28px;flex:none;text-align:center;font-weight:700}
+  .ok{color:var(--good)} .no{color:var(--bad)} .mid{color:#b07a10}
+  .meter{height:22px;background:var(--key);border-radius:11px;overflow:hidden;margin-top:8px}
+  .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7fc8a9,#f3b23b,#d4574b);transition:width .08s}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:16px;padding:10px 12px;border-radius:12px;background:var(--key);border:2px solid transparent;min-height:auto;font-weight:500}
+  .chip.on{border-color:var(--acc);background:var(--acc-soft)}
+  .say{font-size:24px;font-weight:700;padding:10px 12px;background:var(--acc-soft);border-radius:12px;margin:10px 0;display:none}
+  .mic-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;margin:14px 0 6px}
+  #mic{width:150px;height:150px;border-radius:50%;background:var(--acc);color:#fff;font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(46,139,106,.35)}
+  #mic svg{width:54px;height:54px;margin-bottom:4px}
+  #mic.listen{background:var(--bad);animation:pulse 1.1s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(212,87,75,.5)}70%{box-shadow:0 0 0 26px rgba(212,87,75,0)}100%{box-shadow:0 0 0 0 rgba(212,87,75,0)}}
+  #status{font-size:17px;color:var(--muted);min-height:24px;text-align:center}
+  .heard{font-size:22px;padding:10px;border-radius:12px;background:var(--key);min-height:52px;word-break:break-word}
+  .heard.interim{color:var(--muted);font-style:italic}
+  .formula{font-size:40px;font-weight:800;text-align:center;padding:14px 6px;border-radius:14px;margin:10px 0;background:var(--acc-soft);letter-spacing:.01em;word-break:break-word}
+  .formula.err{background:var(--bad-soft);color:var(--bad);font-size:22px;font-weight:700}
+  .warn{background:var(--warn-soft);border-left:6px solid var(--warn);padding:10px 12px;border-radius:10px;margin:6px 0;font-size:17px;font-weight:600}
+  .alts{font-size:15px;color:var(--muted)}
+  .judge{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .judge button{min-height:72px;font-size:24px}
+  .expect{font-size:16px;color:var(--muted);text-align:center}
+  .kp-disp{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end}
+  .kp-box{border:3px solid var(--line);border-radius:14px;padding:6px 10px;background:#fff;cursor:pointer}
+  .kp-box.on{border-color:var(--acc);background:var(--acc-soft)}
+  .kp-box small{display:block;font-size:14px;color:var(--muted)}
+  .kp-box b{display:block;font-size:34px;min-height:44px;text-align:right}
+  .kp-x{font-size:22px;color:var(--muted);padding-bottom:16px;text-align:center}
+  .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+  .keys button{font-size:32px;min-height:74px;background:var(--key)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+  .stat{background:var(--key);border-radius:12px;padding:8px}
+  .stat b{display:block;font-size:26px}
+  .stat small{font-size:13px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+  th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600}
+  .tag{font-weight:700} .tag.y{color:var(--good)} .tag.n{color:var(--bad)}
+  .small{font-size:15px;color:var(--muted)}
+  .hide{display:none!important}
+  details summary{cursor:pointer;font-weight:600;color:var(--muted);padding:6px 0}
+  .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#2f3a34;color:#fff;padding:12px 18px;border-radius:12px;font-size:17px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center;z-index:9}
+  .toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Thử micro &amp; nhận dạng số</h1>
+  <span class="badge" id="modeBadge">…</span>
+</header>
+<main>
+
+  <section class="card">
+    <h2>1. Người thử</h2>
+    <div class="row">
+      <div class="grow"><label class="f">Tên / mã người thử</label><input id="tester" placeholder="VD: NV015 Hùng"></div>
+      <div class="grow"><label class="f">Nơi thử</label>
+        <select id="env">
+          <option>Văn phòng yên tĩnh</option>
+          <option selected>Trong kho – bình thường</option>
+          <option>Trong kho – ồn (xe nâng, quạt)</option>
+          <option>Ngoài trời / cửa kho</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Kiểm tra máy</h2>
+    <ul class="checks" id="checks"></ul>
+    <div class="row" style="margin-top:10px">
+      <button class="btn-line grow" id="btnMicTest">Thử bật micro (đo tiếng ồn)</button>
+    </div>
+    <div class="meter"><i id="meter"></i></div>
+    <div class="small" id="noiseTxt">Chưa đo.</div>
+  </section>
+
+  <section class="card">
+    <h2>3. Thử bằng giọng nói</h2>
+    <label class="f">Mặt hàng mẫu (quy cách lấy từ danh mục)</label>
+    <select id="item"></select>
+    <label class="f">Câu mẫu – chạm một câu rồi đọc to. Chọn "Tự do" để đọc câu bất kỳ.</label>
+    <div class="chips" id="chips"></div>
+    <div class="say" id="sayBox"></div>
+
+    <div class="mic-wrap">
+      <button id="mic" aria-label="Chạm để nói">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+        <span id="micLbl">Chạm để nói</span>
+      </button>
+      <div id="status"></div>
+    </div>
+
+    <label class="f">Máy nghe được</label>
+    <div class="heard" id="heard">—</div>
+    <div class="formula" id="formula">—</div>
+    <div id="warns"></div>
+    <div class="alts" id="alts"></div>
+    <div class="expect" id="expect"></div>
+    <div class="judge">
+      <button class="btn-good" id="btnRight">✓ ĐÚNG</button>
+      <button class="btn-bad" id="btnWrong">✗ SAI</button>
+    </div>
+    <div class="small" style="margin-top:6px">ĐÚNG = phép tính khớp với điều anh/chị vừa nói. Kết quả mỗi lần được ghi lại để tính tỷ lệ.</div>
+  </section>
+
+  <section class="card">
+    <h2>4. Bàn phím số (khi không dùng giọng nói)</h2>
+    <div class="kp-disp">
+      <div class="kp-box on" id="kpBoxes"><small>Số hộp</small><b id="kpB"></b></div>
+      <div class="kp-x" id="kpQc">× ?</div>
+      <div class="kp-box" id="kpLoose"><small>Lẻ (cái)</small><b id="kpL"></b></div>
+    </div>
+    <div class="formula" id="kpFormula">—</div>
+    <div class="keys" id="keys"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn-acc grow" id="kpSave">Ghi lần thử bàn phím</button>
+    </div>
+    <div class="small">Để so tốc độ: đồng hồ chạy từ phím đầu tiên đến lúc bấm "Ghi".</div>
+  </section>
+
+  <section class="card">
+    <h2>5. Kết quả các lần thử</h2>
+    <div class="stats">
+      <div class="stat"><b id="stN">0</b><small>Lần thử giọng</small></div>
+      <div class="stat"><b id="stOk">–</b><small>Đúng ngay lần đầu</small></div>
+      <div class="stat"><b id="stT">–</b><small>Giây / lần (giọng)</small></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn-acc grow" id="btnSend">Gửi lên Google Sheet</button>
+      <button class="btn-line" id="btnCsv">Tải CSV</button>
+      <button class="btn-line" id="btnClear">Xóa</button>
+    </div>
+    <div class="small" id="sendInfo"></div>
+    <div style="overflow-x:auto"><table id="logT"><thead><tr><th>#</th><th>Cách</th><th>Nghe được</th><th>Kết quả</th><th>Đ/S</th><th>Giây</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <h2>6. Gõ thử câu (không cần micro)</h2>
+    <div class="row"><input id="typed" class="grow" placeholder='VD: ba mươi hộp lẻ chín mươi tám'><button class="btn-acc" id="btnParse">Tách</button></div>
+    <div class="formula" id="typedOut">—</div>
+    <div id="typedWarn"></div>
+    <details id="cfgBox">
+      <summary>Cài đặt (chỉ dùng khi chạy ở trang tĩnh, ví dụ GitHub Pages)</summary>
+      <label class="f">Link web app Apps Script (để gửi kết quả lên Sheet)</label>
+      <input id="srvUrl" placeholder="https://script.google.com/macros/s/…/exec">
+      <div class="small">Dán link "/exec" của Apps Script đã triển khai ở bước cài đặt.</div>
+    </details>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== Bộ tách số lượng kiểm kê từ câu nói tiếng Việt (không dùng AI) =====
+   parseQty(text, catalogQc) -> {
+     ok, empty, boxes, qc, qcSpoken, loose, total, formula, warnings[], error, tokens
+   }
+*/
+var VNQ = (function () {
+  var DIGIT = {
+    'không': 0, 'linh0': 0,
+    'một': 1, 'mốt': 1, 'mot': 1,
+    'hai': 2,
+    'ba': 3,
+    'bốn': 4, 'tư': 4, 'bon': 4,
+    'năm': 5, 'lăm': 5, 'nhăm': 5, 'nam': 5,
+    'sáu': 6, 'sau': 6,
+    'bảy': 7, 'bẩy': 7, 'bay': 7,
+    'tám': 8, 'tam': 8,
+    'chín': 9, 'chin': 9
+  };
+  var TEN = { 'mười': 1, 'muoi': 1 };           // "mười" = 10
+  var TENS = { 'mươi': 1 };                      // "x mươi" = x*10
+  var HUNDRED = { 'trăm': 1, 'tram': 1, 'chăm': 1 };
+  var THOUSAND = { 'nghìn': 1, 'ngàn': 1, 'ngìn': 1, 'nghin': 1, 'ngan': 1 };
+  var MILLION = { 'triệu': 1 };
+  var CHUC = { 'chục': 1 };
+  var HALF = { 'rưỡi': 1, 'rưởi': 1 };
+  var LINH = { 'linh': 1, 'lẻ': 1 };
+
+  var BOX = { 'hộp': 1, 'họp': 1, 'hợp': 1, 'hốp': 1, 'hôp': 1, 'hop': 1, 'hộc': 1,
+              'thùng': 1, 'thung': 1, 'thủng': 1, 'thúng': 1, 'kiện': 1, 'carton': 1,
+              'hòm': 1, 'bao': 1, 'bịch': 1, 'túi': 1, 'lốc': 1, 'vỉ': 1 };
+  var PCS = { 'cái': 1, 'chiếc': 1, 'bộ': 1, 'con': 1, 'cây': 1, 'cuộn': 1, 'quyển': 1,
+              'mét': 1, 'm': 1, 'kg': 1, 'cân': 1, 'chai': 1, 'hạt': 1, 'lít': 1, 'sản': 0 };
+  var REM = { 'lẻ': 1, 'lẽ': 1, 'lẹ': 1, 'le': 1, 'cộng': 1, 'với': 1, 'và': 1, 'thêm': 1, 'dư': 1, 'lẻ.': 1 };
+  var EMPTY_WORDS = ['trống', 'không có', 'hết hàng', 'không còn', 'rỗng'];
+  var CHAN = { 'chẵn': 1, 'chẳn': 1, 'chặn': 1, 'tròn': 1 };
+  var COMMA = { 'phẩy': 1, 'phảy': 1, 'chấm': 1 };
+
+  function normalize(s) {
+    s = String(s || '').normalize('NFC').toLowerCase();
+    s = s.replace(/[×x\*]/g, ' x ');
+    s = s.replace(/quy\s*cách|qui\s*cách|quy\s*cach|quy cánh|quy cạch/g, ' QC ');
+    s = s.replace(/mỗi\s+(hộp|thùng|kiện|họp|hợp)/g, ' QC ');
+    s = s.replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2');          // 1.448 -> 1448
+    s = s.replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2');          // 1.234.567
+    s = s.replace(/(\d),(\d+)/g, '$1#$2');                  // 12,5 -> 12#5 (thập phân)
+    s = s.replace(/(\d)([^\d\s#.,])/g, '$1 $2').replace(/([^\d\s#.,])(\d)/g, '$1 $2');
+    s = s.replace(/[,.;:!?"“”()\-–]/g, ' ');
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  function isNumTok(t) { return /^\d+(#\d+)?$/.test(t); }
+  function numVal(t) { return parseFloat(t.replace('#', '.')); }
+  function digitOf(t) {
+    if (isNumTok(t)) return numVal(t);
+    if (t in DIGIT) return DIGIT[t];
+    return null;
+  }
+
+  // Đọc số dưới 1000 từ vị trí i. Trả {v, i} hoặc null
+  function below1000(tk, i) {
+    var start = i, v = 0, got = false;
+    var d = digitOf(tk[i]);
+    // hàng trăm
+    if (d !== null && HUNDRED[tk[i + 1]]) {
+      v = d * 100; i += 2; got = true;
+      if (HALF[tk[i]]) return { v: v + 50, i: i + 1 };
+      if (LINH[tk[i]]) {
+        var u = digitOf(tk[i + 1]);
+        if (u !== null && u < 10 && !TENS[tk[i + 2]] && !HUNDRED[tk[i + 2]]) return { v: v + u, i: i + 2 };
+        return { v: v, i: i };
+      }
+      // "một trăm hai" (khẩu ngữ) = 120
+      var d2 = digitOf(tk[i]);
+      if (d2 !== null && d2 < 10 && !isNumTok(tk[i]) && !TENS[tk[i + 1]] && !CHUC[tk[i + 1]] && !HUNDRED[tk[i + 1]] && !THOUSAND[tk[i + 1]]) {
+        return { v: v + d2 * 10, i: i + 1 };
+      }
+    }
+    var r = tens(tk, i);
+    if (r) return { v: v + r.v, i: r.i };
+    return got ? { v: v, i: i } : null;
+  }
+  function tens(tk, i) {
+    var t = tk[i];
+    if (t === undefined) return null;
+    if (TEN[t]) {
+      var u = unit(tk[i + 1]);
+      if (u !== null && !TENS[tk[i + 2]] && !HUNDRED[tk[i + 2]]) return { v: 10 + u, i: i + 2 };
+      return { v: 10, i: i + 1 };
+    }
+    var d = digitOf(t);
+    if (d === null) return null;
+    if (TENS[tk[i + 1]] || TEN[tk[i + 1]]) {       // "ba mươi" (đôi khi nghe thành "ba mười")
+      var u2 = unit(tk[i + 2]);
+      if (u2 !== null && !TENS[tk[i + 3]] && !HUNDRED[tk[i + 3]] && !CHUC[tk[i + 3]]) return { v: d * 10 + u2, i: i + 3 };
+      return { v: d * 10, i: i + 2 };
+    }
+    if (CHUC[tk[i + 1]]) {
+      var u3 = unit(tk[i + 2]);
+      if (u3 !== null && !isNumTok(tk[i + 2]) && !TENS[tk[i + 3]]) return { v: d * 10 + u3, i: i + 3 };
+      return { v: d * 10, i: i + 2 };
+    }
+    return { v: d, i: i + 1 };
+  }
+  function unit(t) {
+    if (t === undefined) return null;
+    if (t in DIGIT && t !== 'không') return DIGIT[t];
+    return null;
+  }
+
+  // Đọc 1 số đầy đủ (có nghìn, triệu, thập phân)
+  function readNumber(tk, i) {
+    var total = 0, any = false, r;
+    for (var guard = 0; guard < 4; guard++) {
+      r = below1000(tk, i);
+      if (!r) {
+        // "nghìn hai" khi số trước là chuỗi số; hoặc không có gì
+        break;
+      }
+      any = true; i = r.i;
+      if (MILLION[tk[i]]) { total += r.v * 1000000; i++; continue; }
+      if (THOUSAND[tk[i]]) {
+        total += r.v * 1000; i++;
+        if (HALF[tk[i]]) { total += 500; i++; break; }
+        // "một nghìn hai" = 1200 (khẩu ngữ)
+        var d = digitOf(tk[i]);
+        if (d !== null && d < 10 && !isNumTok(tk[i]) && !HUNDRED[tk[i + 1]] && !TENS[tk[i + 1]] && !CHUC[tk[i + 1]] && !TEN[tk[i]]) {
+          total += d * 100; i++; break;
+        }
+        continue;
+      }
+      total += r.v;
+      break;
+    }
+    if (!any) return null;
+    // thập phân: "mười hai phẩy năm"
+    if (COMMA[tk[i]] && digitOf(tk[i + 1]) !== null) {
+      var frac = ''; var j = i + 1;
+      while (j < tk.length && digitOf(tk[j]) !== null && digitOf(tk[j]) < 10 && !isNumTok(tk[j])) { frac += digitOf(tk[j]); j++; }
+      if (!frac && isNumTok(tk[i + 1])) { frac = tk[i + 1].replace('#', ''); j = i + 2; }
+      if (frac) { total = parseFloat(total + '.' + frac); i = j; }
+    }
+    return { v: total, i: i };
+  }
+
+  // Chuyển câu thành chuỗi ký hiệu: N(số), BOX, PCS, REM, QC, CHAN, X
+  function symbolize(text) {
+    var s = normalize(text);
+    var tk = s.split(' ').filter(Boolean);
+    var out = [];
+    for (var i = 0; i < tk.length;) {
+      var t = tk[i];
+      if (t === 'QC') { out.push({ k: 'QC' }); i++; continue; }
+      if (t === 'x') { out.push({ k: 'X' }); i++; continue; }
+      // "lẻ" đứng ngay sau số và trước số -> tách phần lẻ (trừ khi ở trong số: "trăm lẻ năm")
+      var r = readNumber(tk, i);
+      if (r && r.i > i) { out.push({ k: 'N', v: r.v, raw: tk.slice(i, r.i).join(' ') }); i = r.i; continue; }
+      if (BOX[t]) { out.push({ k: 'BOX', w: t }); i++; continue; }
+      if (PCS[t]) { out.push({ k: 'PCS', w: t }); i++; continue; }
+      if (REM[t]) { out.push({ k: 'REM', w: t }); i++; continue; }
+      if (CHAN[t]) { out.push({ k: 'CHAN' }); i++; continue; }
+      out.push({ k: 'W', w: t }); i++;
+    }
+    // Đọc từng chữ số: "chín tám" -> 98
+    var merged = [];
+    for (var m = 0; m < out.length; m++) {
+      var a = out[m], prev = merged[merged.length - 1];
+      var single = a.k === 'N' && a.raw in DIGIT;
+      if (single && prev && prev.k === 'N' && prev.digits) {
+        prev.v = Number(String(prev.v) + String(a.v)); prev.raw += ' ' + a.raw; prev.joined = true; continue;
+      }
+      if (single) a.digits = true;
+      merged.push(a);
+    }
+    return { norm: s, sym: merged };
+  }
+
+  function fmt(n) {
+    if (n === null || n === undefined || isNaN(n)) return '?';
+    var neg = n < 0; n = Math.abs(n);
+    var parts = String(Math.round(n * 1000) / 1000).split('.');
+    var int = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (neg ? '-' : '') + int + (parts[1] ? ',' + parts[1] : '');
+  }
+
+  function parseQty(text, catalogQc) {
+    var res = { ok: false, empty: false, boxes: null, qc: null, qcSpoken: null, loose: null,
+                total: null, formula: '', warnings: [], error: '', norm: '' };
+    var raw = String(text || '').normalize('NFC').toLowerCase();
+    var sy = symbolize(text);
+    res.norm = sy.norm;
+    var sym = sy.sym;
+    catalogQc = (catalogQc && catalogQc > 0) ? Number(catalogQc) : null;
+
+    var nums = sym.filter(function (x) { return x.k === 'N'; });
+    var allZero = nums.every(function (x) { return x.v === 0; });
+    if (allZero && EMPTY_WORDS.some(function (w) { return raw.indexOf(w) >= 0; })) {
+      res.ok = true; res.empty = true; res.total = 0; res.formula = 'Trống = 0'; return res;
+    }
+    if (!nums.length) { res.error = 'Không nghe thấy số'; return res; }
+
+    var boxes = null, qcSp = null, loose = null, chan = false, used = {};
+    // 1) Quy cách nói rõ: "QC N", "N x M"
+    for (var i = 0; i < sym.length; i++) {
+      if (sym[i].k === 'QC') {
+        var j = i + 1; while (j < sym.length && (sym[j].k === 'W' || sym[j].k === 'BOX' || sym[j].k === 'PCS')) j++;
+        if (sym[j] && sym[j].k === 'N') { qcSp = sym[j].v; used[j] = 1; }
+      }
+      if (sym[i].k === 'CHAN') chan = true;
+    }
+    // "N x M (+ L)": N hộp × M quy cách
+    for (i = 0; i < sym.length - 2; i++) {
+      if (sym[i].k === 'N' && sym[i + 1].k === 'X' && sym[i + 2].k === 'N' && !used[i]) {
+        boxes = sym[i].v; qcSp = sym[i + 2].v; used[i] = used[i + 2] = 1;
+      }
+    }
+    // 2b) "N cái một hộp" / "N một hộp" -> quy cách
+    for (i = 0; i < sym.length - 2; i++) {
+      if (sym[i].k === 'N' && !used[i]) {
+        var k = i + 1; if (sym[k] && sym[k].k === 'PCS') k++;
+        if (sym[k] && sym[k].k === 'N' && sym[k].v === 1 && sym[k + 1] && sym[k + 1].k === 'BOX' && !used[k]) {
+          qcSp = sym[i].v; used[i] = used[k] = 1;
+        }
+      }
+    }
+    // 2) Số hộp: N trước BOX
+    var boxIdx = -1;
+    if (boxes === null) {
+      for (i = 0; i < sym.length - 1; i++) {
+        if (sym[i].k === 'N' && !used[i] && sym[i + 1].k === 'BOX') { boxes = sym[i].v; used[i] = 1; boxIdx = i + 1; break; }
+      }
+    }
+    // 2c) "hộp N" (chữ hộp đứng trước số, không có số đứng trước) -> quy cách
+    if (qcSp === null) {
+      for (i = 0; i < sym.length - 1; i++) {
+        if (sym[i].k === 'BOX' && i !== boxIdx && sym[i + 1].k === 'N' && !used[i + 1] && !(sym[i - 1] && sym[i - 1].k === 'N')) {
+          // chỉ coi là quy cách khi phía sau còn phần lẻ hoặc có từ "cái"
+          var after = sym.slice(i + 2);
+          if (after.some(function (x) { return x.k === 'REM' || x.k === 'N'; }) || (sym[i + 2] && sym[i + 2].k === 'PCS')) {
+            qcSp = sym[i + 1].v; used[i + 1] = 1;
+          }
+        }
+      }
+    }
+    // 3) Phần lẻ: N sau REM
+    for (i = 0; i < sym.length - 1; i++) {
+      if (sym[i].k === 'REM' && sym[i + 1].k === 'N' && !used[i + 1]) { loose = sym[i + 1].v; used[i + 1] = 1; }
+    }
+    // 3b) "N lẻ M" không có chữ hộp -> N hộp, M lẻ
+    if (boxes === null && loose !== null) {
+      for (i = 0; i < sym.length - 2; i++) {
+        if (sym[i].k === 'N' && !used[i] && sym[i + 1].k === 'REM' && sym[i + 2].k === 'N') { boxes = sym[i].v; used[i] = 1; break; }
+      }
+    }
+    // 4) Các số còn lại
+    var rest = [];
+    for (i = 0; i < sym.length; i++) if (sym[i].k === 'N' && !used[i]) rest.push(sym[i].v);
+    if (boxes === null) {
+      if (rest.length === 1 && loose === null) { loose = rest[0]; rest = []; }
+      else if (rest.length === 1 && loose !== null) { res.error = 'Có số thừa, đọc lại'; }
+      else if (rest.length > 1) { res.error = 'Nhiều số không rõ nghĩa, đọc lại (ví dụ: "30 hộp lẻ 98")'; }
+    } else {
+      if (rest.length === 1) {
+        if (loose === null) {
+          loose = rest[0];
+          var cmp = qcSp || catalogQc;
+          if (cmp && rest[0] === cmp) res.warnings.push('Số ' + fmt(rest[0]) + ' trùng quy cách – đang hiểu là số LẺ. Nếu là quy cách hãy nói "quy cách ' + fmt(rest[0]) + '".');
+        } else if (qcSp === null) { qcSp = rest[0]; }
+        else res.error = 'Có số thừa, đọc lại';
+      } else if (rest.length === 2 && qcSp === null && loose === null) {
+        qcSp = rest[0]; loose = rest[1];
+      } else if (rest.length > 0) res.error = 'Nhiều số không rõ nghĩa, đọc lại';
+    }
+    if (sym.some(function (x) { return x.joined; })) res.warnings.push('Có số đọc từng chữ số (ví dụ "chín tám" = 98) – kiểm tra lại.');
+    if (res.error) { res.boxes = boxes; res.loose = loose; res.qcSpoken = qcSp; return res; }
+
+    if (chan && loose === null) loose = 0;
+    if (loose === null) loose = 0;
+    res.boxes = boxes; res.loose = loose; res.qcSpoken = qcSp;
+
+    if (boxes !== null) {
+      var qc = qcSp !== null ? qcSp : catalogQc;
+      if (!qc) { res.error = 'Mã này chưa có quy cách trong danh mục – hãy nói "quy cách ..." hoặc đọc tổng số cái'; return res; }
+      if (qcSp !== null && catalogQc && qcSp !== catalogQc) {
+        res.warnings.push('QUY CÁCH KHÁC DANH MỤC: nói ' + fmt(qcSp) + ', danh mục ' + fmt(catalogQc) + '. Đang tính theo số đã nói.');
+      }
+      if (catalogQc && loose >= catalogQc && qcSp === null) res.warnings.push('Số lẻ (' + fmt(loose) + ') ≥ quy cách (' + fmt(catalogQc) + ') – kiểm tra lại.');
+      res.qc = qc;
+      res.total = Math.round((boxes * qc + loose) * 1000) / 1000;
+      res.formula = fmt(boxes) + ' × ' + fmt(qc) + (loose ? ' + ' + fmt(loose) : '') + ' = ' + fmt(res.total);
+    } else {
+      res.total = loose;
+      res.formula = fmt(loose) + ' (số cái)';
+    }
+    res.ok = true;
+    return res;
+  }
+
+  return { parseQty: parseQty, normalize: normalize, symbolize: symbolize, fmt: fmt };
+})();
+
+
+</script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var IS_GAS = (typeof google !== 'undefined' && google.script && google.script.run);
+  // ==== DÁN LINK /exec CỦA APPS SCRIPT VÀO GIỮA HAI DẤU NHÁY Ở DÒNG DƯỚI (chỉ dùng cho trang GitHub Pages) ====
+  var SERVER_URL = 'https://script.google.com/macros/s/AKfycbyfx2MNq9SmHonVmXrkVhOGXCxjfsi0_Q_iUk5qlpwJBMLkASuYVBHrPsNJ3HZUXXWf/exec';
+  var UA = navigator.userAgent;
+  var IS_IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  var IN_APP = /Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\/|Messenger|TikTok|wv\)/i.test(UA);
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  // ---- lưu tạm an toàn
+  var store = {
+    get:function(k,d){ try{ var v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){ return d; } },
+    set:function(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+  };
+
+  var ITEMS = [
+    {ma:'51072', ten:'50S- Bộ ổ cắm đôi 2 chấu, 10A 250V', dvt:'cái', qc:100},
+    {ma:'51011BTY', ten:'50S- Bộ công tắc đơn 1 chiều có dải phản quang', dvt:'cái', qc:80},
+    {ma:'ELB7028/12W-V1', ten:'Bóng LED Bulb nhôm nhựa 12W ánh sáng trắng', dvt:'cái', qc:24},
+    {ma:'ELB7046G/40W', ten:'Bóng LED Bulb trụ nhôm 40W ánh sáng trắng', dvt:'cái', qc:12},
+    {ma:'GA01N-BT', ten:'GA- Mặt 1 lỗ ngang nhựa trắng bóng', dvt:'cái', qc:200},
+    {ma:'30E302-61', ten:'E3_Công tắc cảm biến hiện diện, màu grey (chưa có quy cách)', dvt:'cái', qc:null}
+  ];
+  // Câu mẫu: b = số hộp, l = lẻ, q = quy cách nói ra, t = tổng (khi không có hộp)
+  var SAMPLES = [
+    {s:'Ba mươi hộp, lẻ mười tám', b:30, l:18},
+    {s:'Mười hai hộp chẵn', b:12, l:0},
+    {s:'Bảy hộp lẻ ba', b:7, l:3},
+    {s:'Sáu mươi mốt hộp lẻ hai mươi tư', b:61, l:24},
+    {s:'Mười một hộp lẻ một', b:11, l:1},
+    {s:'Bốn mươi lăm lẻ sáu', b:45, l:6},
+    {s:'Hai mươi tư hộp, quy cách năm mươi, lẻ mười lăm', b:24, q:50, l:15},
+    {s:'Một trăm linh năm cái', t:105},
+    {s:'Một nghìn hai trăm bốn mươi tám', t:1248},
+    {s:'Ba trăm rưỡi', t:350},
+    {s:'Một nghìn không trăm linh năm', t:1005},
+    {s:'Trống', t:0}
+  ];
+
+  var state = { sample:-1, rec:null, listening:false, t0:0, tHeard:0, last:null, logs:store.get('pa2_mic_logs',[]),
+                kp:{b:'', l:'', field:'b', t0:0} };
+  var DEVICE = store.get('pa2_device', null);
+  if(!DEVICE){ DEVICE = 'M' + Math.random().toString(36).slice(2,7).toUpperCase(); store.set('pa2_device', DEVICE); }
+  $('tester').value = store.get('pa2_tester','');
+  $('tester').onchange = function(){ store.set('pa2_tester', this.value.trim()); };
+  (function(){ var q=new URLSearchParams(location.search).get('srv'); if(q) store.set('pa2_srv', q); })();
+  $('srvUrl').value = store.get('pa2_srv','') || (/^https:\/\/script\.google\.com\//.test(SERVER_URL) ? SERVER_URL : '');
+  $('srvUrl').onchange = function(){ store.set('pa2_srv', this.value.trim()); };
+  $('modeBadge').textContent = (IS_GAS ? 'Chạy trong Apps Script' : 'Trang tĩnh') + ' · máy ' + DEVICE;
+  if (IS_GAS) $('cfgBox').classList.add('hide');
+
+  function toast(t){ var e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(function(){e.classList.remove('on');},2600); }
+  function curItem(){ return ITEMS[$('item').value|0]; }
+  var fmt = VNQ.fmt;
+
+  // ---------- 2. Kiểm tra máy
+  function addCheck(ok, text, detail){
+    var li=document.createElement('li');
+    var ic = ok===true?'<span class="ic ok">✓</span>':ok===false?'<span class="ic no">✗</span>':'<span class="ic mid">?</span>';
+    li.innerHTML = ic + '<div>' + text + (detail?'<div class="small">'+detail+'</div>':'') + '</div>';
+    $('checks').appendChild(li); return li;
+  }
+  function browserName(){
+    var u=navigator.userAgent, m;
+    var os = /Android/.test(u)?'Android':/iPhone|iPad/.test(u)?'iOS':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'?';
+    if((m=u.match(/EdgA?\/(\d+)/))) return 'Edge '+m[1]+' / '+os;
+    if((m=u.match(/SamsungBrowser\/(\d+)/))) return 'Samsung Internet '+m[1]+' / '+os;
+    if((m=u.match(/CriOS\/(\d+)/))) return 'Chrome iOS '+m[1];
+    if((m=u.match(/Chrome\/(\d+)/))) return 'Chrome '+m[1]+' / '+os;
+    if((m=u.match(/Version\/(\d+).*Safari/))) return 'Safari '+m[1]+' / '+os;
+    return u.slice(0,60);
+  }
+  var inFrame = (function(){ try{ return window.self !== window.top; }catch(e){ return true; } })();
+  function runChecks(){
+    $('checks').innerHTML='';
+    addCheck(null, 'Trình duyệt: <b>'+browserName()+'</b>');
+    addCheck(!!SR, 'Có chức năng nhận dạng giọng nói', SR?'':'Trình duyệt này không có. Hãy dùng Chrome (Android) hoặc Safari (iPhone).');
+    addCheck(window.isSecureContext, 'Trang chạy bằng HTTPS');
+    addCheck(inFrame?null:true, inFrame?'Trang đang nằm trong khung (iframe) – kiểu của Apps Script':'Trang chạy trực tiếp, không trong khung');
+    var pp = null;
+    try{
+      if(document.permissionsPolicy) pp = document.permissionsPolicy.allowsFeature('microphone');
+      else if(document.featurePolicy) pp = document.featurePolicy.allowsFeature('microphone');
+    }catch(e){}
+    addCheck(pp, 'Khung trang cho phép micro', pp===false?'Trang chứa (của Google) KHÔNG cấp quyền micro cho khung → giọng nói sẽ không chạy ở đây. Cần đưa giao diện ra trang tĩnh.':pp===null?'Không đọc được – thử bấm mic để biết.':'');
+    var liPerm = addCheck(null, 'Quyền micro: đang kiểm tra…');
+    try{
+      navigator.permissions.query({name:'microphone'}).then(function(p){
+        var map={granted:'đã cho phép',denied:'đã bị chặn',prompt:'sẽ hỏi khi bấm mic'};
+        liPerm.innerHTML = (p.state==='denied'?'<span class="ic no">✗</span>':p.state==='granted'?'<span class="ic ok">✓</span>':'<span class="ic mid">?</span>')+'<div>Quyền micro: '+(map[p.state]||p.state)+'</div>';
+      }).catch(function(){ liPerm.querySelector('div').textContent='Quyền micro: không kiểm tra được (bình thường trên iPhone)'; });
+    }catch(e){ liPerm.querySelector('div').textContent='Quyền micro: không kiểm tra được'; }
+    if(IN_APP) addCheck(false,'Đang mở trong trình duyệt của Zalo/Facebook','Trình duyệt này thường chặn micro. Bấm ⋯ → "Mở bằng trình duyệt" (Safari trên iPhone, Chrome trên Android).');
+    if(IS_IOS && !/Safari/.test(UA)) addCheck(null,'iPhone: nên dùng Safari','Trình duyệt khác trên iPhone có thể không nhận dạng được giọng nói.');
+    if(inFrame && IS_GAS) addCheck(null,'Nếu dòng "Quyền micro" bên dưới báo bị chặn: Apps Script không cho micro trên máy này → dùng trang GitHub Pages.');
+    addCheck(navigator.onLine, navigator.onLine?'Đang có mạng':'MẤT MẠNG', 'Nhận dạng giọng nói của Chrome cần mạng; mất sóng thì dùng bàn phím.');
+    // nhận dạng trên máy (không cần mạng) – API mới, nhiều máy chưa có
+    if(SR && typeof SR.available === 'function'){
+      var li = addCheck(null,'Nhận dạng tiếng Việt không cần mạng: đang kiểm tra…');
+      try{
+        SR.available({langs:['vi-VN'], processLocally:true}).then(function(r){
+          var t={available:'có sẵn',downloadable:'có thể tải về',downloading:'đang tải',unavailable:'không có'}[r]||r;
+          li.innerHTML='<span class="ic '+(r==='available'?'ok':'mid')+'">'+(r==='available'?'✓':'?')+'</span><div>Nhận dạng tiếng Việt không cần mạng: '+t+'</div>';
+        }).catch(function(){ li.querySelector('div').textContent='Nhận dạng tiếng Việt không cần mạng: không xác định'; });
+      }catch(e){}
+    }
+  }
+  runChecks();
+  window.addEventListener('online', runChecks); window.addEventListener('offline', runChecks);
+
+  // đo tiếng ồn
+  var micStream=null, raf=0, noiseSamples=[];
+  $('btnMicTest').onclick = function(){
+    if(micStream){ stopMeter(); return; }
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ $('noiseTxt').textContent='Trình duyệt không cho truy cập micro (getUserMedia không có).'; return; }
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+      micStream=st; $('btnMicTest').textContent='Dừng đo';
+      var AC=window.AudioContext||window.webkitAudioContext, ac=new AC(), src=ac.createMediaStreamSource(st), an=ac.createAnalyser();
+      an.fftSize=1024; src.connect(an); var buf=new Float32Array(an.fftSize); noiseSamples=[];
+      var t0=Date.now();
+      (function loop(){
+        an.getFloatTimeDomainData(buf); var s=0; for(var i=0;i<buf.length;i++) s+=buf[i]*buf[i];
+        var rms=Math.sqrt(s/buf.length), db=20*Math.log10(rms+1e-8);
+        var pct=Math.max(0,Math.min(100,(db+70)*1.6)); $('meter').style.width=pct+'%';
+        noiseSamples.push(db);
+        if(Date.now()-t0<3000){ $('noiseTxt').textContent='Đang đo trong 3 giây – giữ im lặng để đo tiếng ồn nền…'; }
+        else if(noiseSamples._done!==true){
+          noiseSamples._done=true; var arr=noiseSamples.slice().sort(function(a,b){return a-b;});
+          var med=arr[Math.floor(arr.length/2)]; state.noise=Math.round(med);
+          var lv = med<-50?'yên tĩnh':med<-38?'trung bình':'ỒN';
+          $('noiseTxt').innerHTML='<b class="ok">Micro hoạt động.</b> Tiếng ồn nền ≈ '+Math.round(med)+' dB (mức '+lv+'). Thanh màu vẫn chạy theo tiếng nói.';
+        }
+        raf=requestAnimationFrame(loop);
+      })();
+      micStream._ac=ac;
+    }).catch(function(e){
+      $('noiseTxt').innerHTML='<b class="no">Không mở được micro:</b> '+(e && (e.name+' – '+e.message));
+    });
+  };
+  function stopMeter(){
+    cancelAnimationFrame(raf); if(micStream){ micStream.getTracks().forEach(function(t){t.stop();}); try{micStream._ac.close();}catch(e){} }
+    micStream=null; $('meter').style.width='0'; $('btnMicTest').textContent='Thử bật micro (đo tiếng ồn)';
+  }
+
+  // ---------- 3. Mặt hàng & câu mẫu
+  ITEMS.forEach(function(it,i){ var o=document.createElement('option'); o.value=i; o.textContent=it.ma+' – QC '+(it.qc?it.qc:'chưa có')+' – '+it.ten; $('item').appendChild(o); });
+  $('item').onchange = function(){ showSample(); if(state.last) render(state.last.r); kpRender(); };
+  function expected(sm){
+    if(!sm) return null;
+    if(sm.t!==undefined) return sm.t;
+    var qc = sm.q || curItem().qc; if(!qc) return null;
+    return sm.b*qc + (sm.l||0);
+  }
+  function buildChips(){
+    var c=$('chips'); c.innerHTML='';
+    var free=document.createElement('button'); free.className='chip'+(state.sample<0?' on':''); free.textContent='Tự do';
+    free.onclick=function(){ state.sample=-1; buildChips(); showSample(); }; c.appendChild(free);
+    SAMPLES.forEach(function(sm,i){
+      var b=document.createElement('button'); b.className='chip'+(state.sample===i?' on':''); b.textContent=sm.s;
+      b.onclick=function(){ state.sample=i; buildChips(); showSample(); }; c.appendChild(b);
+    });
+  }
+  function showSample(){
+    var sm=SAMPLES[state.sample], box=$('sayBox');
+    if(!sm){ box.style.display='none'; $('expect').textContent=''; return; }
+    box.style.display='block'; box.textContent='Hãy đọc: “'+sm.s+'”';
+    var e=expected(sm);
+    $('expect').textContent = e===null ? 'Mã này chưa có quy cách → app phải báo lỗi.' : 'Kết quả mong đợi với mã đang chọn: '+fmt(e);
+  }
+  buildChips(); showSample();
+
+  // ---------- nhận dạng giọng nói
+  function setMic(on){
+    state.listening=on; $('mic').classList.toggle('listen',on); $('micLbl').textContent=on?'Đang nghe…':'Chạm để nói';
+  }
+  var ERR = {
+    'not-allowed': (IS_GAS ? 'Micro bị chặn vì trang đang chạy trong khung của Google (Apps Script). Hãy dùng trang GitHub Pages.'
+      : IS_IOS ? 'Micro bị chặn. Trên iPhone: bấm "Aa" ở thanh địa chỉ → Cài đặt trang web → Micrô → Cho phép. Kiểm tra thêm Cài đặt → Siri (hoặc Bàn phím → Đọc chính tả) đang BẬT.'
+      : 'Micro bị chặn. Bấm biểu tượng ổ khóa cạnh địa chỉ trang → Quyền → Micrô → Cho phép, rồi tải lại trang.'),
+    'service-not-allowed':'Trình duyệt không cho dùng dịch vụ nhận dạng ở trang này (thường gặp khi trang nằm trong khung).',
+    'no-speech':'Không nghe thấy tiếng nói. Thử lại, nói gần máy hơn.',
+    'audio-capture':'Không tìm thấy micro.',
+    'network':'Lỗi mạng – nhận dạng giọng nói của Chrome cần Internet.',
+    'aborted':'Đã dừng.',
+    'language-not-supported':'Máy không hỗ trợ tiếng Việt.'
+  };
+  $('mic').onclick = function(){
+    if(!SR){ toast('Trình duyệt không hỗ trợ nhận dạng giọng nói'); return; }
+    if(state.listening && state.rec){ state.rec.stop(); return; }
+    if(micStream) stopMeter();
+    var rec = new SR(); state.rec=rec;
+    rec.lang='vi-VN'; rec.interimResults=true; rec.maxAlternatives=5; rec.continuous=false;
+    state.t0=Date.now(); state.tHeard=0; state.gotFinal=false;
+    $('heard').textContent='…'; $('heard').classList.add('interim'); $('status').textContent='Nói số lượng, ví dụ “ba mươi hộp lẻ mười tám”';
+    rec.onstart=function(){ setMic(true); };
+    rec.onresult=function(ev){
+      var res=ev.results[ev.results.length-1];
+      if(!res.isFinal){ $('heard').textContent=res[0].transcript; return; }
+      state.gotFinal=true; state.tHeard=Date.now();
+      var alts=[]; for(var i=0;i<res.length;i++) alts.push({t:res[i].transcript, c:res[i].confidence});
+      handleHeard(alts);
+    };
+    rec.onerror=function(ev){
+      setMic(false); $('heard').classList.remove('interim');
+      var m=ERR[ev.error]||('Lỗi: '+ev.error);
+      $('status').innerHTML='<b class="no">'+m+'</b>';
+      if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){ logError(ev.error); }
+    };
+    rec.onend=function(){ setMic(false); if(!state.gotFinal && $('heard').textContent==='…'){ $('heard').textContent='—'; $('heard').classList.remove('interim'); } };
+    try{ rec.start(); }catch(e){ $('status').textContent='Không bật được: '+e.message; setMic(false); }
+  };
+
+  function handleHeard(alts){
+    var qc=curItem().qc, pick=null, idx=0;
+    for(var i=0;i<alts.length;i++){ var r=VNQ.parseQty(alts[i].t, qc); if(r.ok){ pick=r; idx=i; break; } }
+    if(!pick){ pick=VNQ.parseQty(alts[0].t, qc); idx=0; }
+    state.last={alts:alts, idx:idx, r:pick, judged:false, ms:state.tHeard-state.t0, t0:state.t0};
+    $('heard').classList.remove('interim'); $('heard').textContent=alts[idx].t;
+    $('alts').textContent = alts.length>1 ? 'Phương án khác máy nghe: '+alts.filter(function(a,i){return i!==idx;}).map(function(a){return '“'+a.t+'”';}).join(' · ') : '';
+    $('status').textContent='Nhận dạng mất '+(state.last.ms/1000).toFixed(1)+' giây'+(alts[idx].c?(' · độ tin cậy '+Math.round(alts[idx].c*100)+'%'):'');
+    render(pick);
+    var e=expected(SAMPLES[state.sample]);
+    if(state.sample>=0){
+      var auto = (e===null) ? !pick.ok : (pick.ok && pick.total===e);
+      $('expect').innerHTML = (auto?'<b class="ok">Khớp câu mẫu ✓</b>':'<b class="no">Không khớp câu mẫu ('+(e===null?'mong đợi: báo lỗi':'mong đợi '+fmt(e))+')</b>')+' – bấm ĐÚNG/SAI để ghi.';
+      state.last.auto=auto;
+    }
+  }
+  function render(r){
+    var f=$('formula'); f.classList.toggle('err', !r.ok);
+    f.textContent = r.ok ? r.formula : r.error;
+    $('warns').innerHTML = (r.warnings||[]).map(function(w){ return '<div class="warn">⚠ '+w+'</div>'; }).join('');
+  }
+  function judge(ok){
+    if(!state.last || state.last.judged){ toast('Hãy nói một câu trước'); return; }
+    var L=state.last; L.judged=true;
+    var sm=SAMPLES[state.sample];
+    addLog({
+      cach:'Giọng nói', cau: sm?sm.s:'(tự do)', nghe:L.alts[L.idx].t,
+      khac:L.alts.filter(function(a,i){return i!==L.idx;}).map(function(a){return a.t;}).join(' | '),
+      ketqua:L.r.ok?L.r.formula:('LỖI: '+L.r.error), tong:L.r.ok?L.r.total:'', mongdoi: sm?expected(sm):'',
+      dung: ok?'Đúng':'Sai', tumay: L.auto===undefined?'':(L.auto?'Khớp':'Không khớp'),
+      msNhan:L.ms, msXacNhan:Date.now()-L.t0, canhbao:(L.r.warnings||[]).join(' | '), tincay:L.alts[L.idx].c?Math.round(L.alts[L.idx].c*100):''
+    });
+    toast(ok?'Đã ghi: ĐÚNG':'Đã ghi: SAI');
+    if(state.sample>=0 && state.sample<SAMPLES.length-1){ state.sample++; buildChips(); showSample(); }
+  }
+  $('btnRight').onclick=function(){ judge(true); };
+  $('btnWrong').onclick=function(){ judge(false); };
+  function logError(code){
+    addLog({cach:'Giọng nói', cau:'', nghe:'', khac:'', ketqua:'LỖI MICRO: '+code, tong:'', mongdoi:'', dung:'Lỗi', tumay:'', msNhan:'', msXacNhan:'', canhbao:'', tincay:''});
+  }
+
+  // ---------- 4. Bàn phím
+  var KEYS=['1','2','3','4','5','6','7','8','9','C','0','⌫'];
+  KEYS.forEach(function(k){
+    var b=document.createElement('button'); b.textContent=k;
+    if(k==='C') b.style.background='var(--bad-soft)';
+    b.onclick=function(){ kpPress(k); }; $('keys').appendChild(b);
+  });
+  $('kpBoxes').onclick=function(){ state.kp.field='b'; kpRender(); };
+  $('kpLoose').onclick=function(){ state.kp.field='l'; kpRender(); };
+  function kpPress(k){
+    var kp=state.kp; if(!kp.t0) kp.t0=Date.now();
+    var v=kp[kp.field];
+    if(k==='C'){ kp.b=''; kp.l=''; kp.field='b'; kp.t0=0; }
+    else if(k==='⌫'){ kp[kp.field]=v.slice(0,-1); }
+    else if(v.length<6){ kp[kp.field]=(v==='0'?'':v)+k; }
+    kpRender();
+  }
+  function kpCalc(){
+    var kp=state.kp, qc=curItem().qc, b=kp.b===''?null:+kp.b, l=kp.l===''?0:+kp.l;
+    if(b===null && kp.l==='') return null;
+    if(b!==null && b>0){ if(!qc) return {ok:false, err:'Mã chưa có quy cách – chỉ nhập ô Lẻ (tổng số cái)'}; return {ok:true,total:b*qc+l,f:fmt(b)+' × '+fmt(qc)+(l?' + '+fmt(l):'')+' = '+fmt(b*qc+l)}; }
+    return {ok:true,total:l,f:fmt(l)+' (số cái)'};
+  }
+  function kpRender(){
+    var kp=state.kp, qc=curItem().qc;
+    $('kpB').textContent=kp.b; $('kpL').textContent=kp.l; $('kpQc').textContent='× '+(qc?fmt(qc):'?')+' +';
+    $('kpBoxes').classList.toggle('on',kp.field==='b'); $('kpLoose').classList.toggle('on',kp.field==='l');
+    var c=kpCalc(), f=$('kpFormula');
+    f.classList.toggle('err', !!(c && !c.ok)); f.textContent = !c ? '—' : (c.ok?c.f:c.err);
+  }
+  kpRender();
+  $('kpSave').onclick=function(){
+    var c=kpCalc(); if(!c||!c.ok){ toast('Chưa có số hợp lệ'); return; }
+    var sm=SAMPLES[state.sample], e=sm?expected(sm):'';
+    addLog({cach:'Bàn phím', cau:sm?sm.s:'(tự do)', nghe:'hộp '+(state.kp.b||0)+' / lẻ '+(state.kp.l||0), khac:'', ketqua:c.f, tong:c.total, mongdoi:e,
+      dung: (sm && e!==null) ? (c.total===e?'Đúng':'Sai') : '', tumay:'', msNhan:'', msXacNhan: state.kp.t0?Date.now()-state.kp.t0:'', canhbao:'', tincay:''});
+    state.kp={b:'',l:'',field:'b',t0:0}; kpRender(); toast('Đã ghi lần thử bàn phím');
+  };
+
+  // ---------- 5. Nhật ký
+  var COLS=[['id','ID'],['tg','Thời gian'],['nguoi','Người thử'],['may','Máy'],['chedo','Chế độ'],['trinhduyet','Trình duyệt'],['moitruong','Nơi thử'],['ondB','Ồn nền (dB)'],
+    ['cach','Cách nhập'],['ma','Mã hàng'],['qc','Quy cách DM'],['cau','Câu mẫu'],['nghe','Máy nghe được'],['khac','Phương án khác'],['ketqua','Kết quả tách'],['tong','Tổng'],
+    ['mongdoi','Mong đợi'],['dung','Đúng/Sai'],['tumay','Máy tự so'],['msNhan','Nhận dạng (ms)'],['msXacNhan','Tới lúc xác nhận (ms)'],['canhbao','Cảnh báo'],['tincay','Độ tin cậy (%)'],['gui','Đã gửi']];
+  function addLog(o){
+    var it=curItem();
+    o.id=DEVICE+'-'+Date.now(); o.tg=new Date().toLocaleString('vi-VN'); o.nguoi=$('tester').value.trim(); o.may=DEVICE;
+    o.chedo=IS_GAS?'Apps Script':'Trang tĩnh'; o.trinhduyet=browserName(); o.moitruong=$('env').value; o.ondB=state.noise==null?'':state.noise;
+    o.ma=it.ma; o.qc=it.qc||''; o.gui='';
+    state.logs.push(o); store.set('pa2_mic_logs', state.logs); renderLogs();
+  }
+  function renderLogs(){
+    var tb=$('logT').tBodies[0]; tb.innerHTML='';
+    state.logs.slice().reverse().forEach(function(o,i){
+      var tr=document.createElement('tr');
+      var cls=o.dung==='Đúng'?'y':o.dung==='Sai'||o.dung==='Lỗi'?'n':'';
+      tr.innerHTML='<td>'+(state.logs.length-i)+'</td><td>'+(o.cach==='Bàn phím'?'⌨':'🎤')+'</td><td>'+esc(o.nghe)+'</td><td>'+esc(o.ketqua)+'</td><td class="tag '+cls+'">'+(o.dung||'')+'</td><td>'+(o.msXacNhan?(o.msXacNhan/1000).toFixed(1):'')+'</td>';
+      tb.appendChild(tr);
+    });
+    var v=state.logs.filter(function(o){return o.cach==='Giọng nói' && (o.dung==='Đúng'||o.dung==='Sai');});
+    $('stN').textContent=v.length;
+    $('stOk').textContent=v.length?Math.round(100*v.filter(function(o){return o.dung==='Đúng';}).length/v.length)+'%':'–';
+    var ts=v.filter(function(o){return o.msXacNhan;}).map(function(o){return o.msXacNhan;});
+    $('stT').textContent=ts.length?(ts.reduce(function(a,b){return a+b;},0)/ts.length/1000).toFixed(1):'–';
+    var pend=state.logs.filter(function(o){return !o.gui;}).length;
+    $('sendInfo').textContent = state.logs.length ? (pend? pend+' dòng chưa gửi lên Sheet.' : 'Đã gửi hết lên Sheet.') : '';
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  renderLogs();
+
+  $('btnSend').onclick=function(){
+    var rows=state.logs.filter(function(o){return !o.gui;});
+    if(!rows.length){ toast('Không có dòng mới'); return; }
+    var payload=rows.map(function(o){ return COLS.slice(0,-1).map(function(c){ return o[c[0]]==null?'':o[c[0]]; }); });
+    $('btnSend').disabled=true; $('sendInfo').textContent='Đang gửi '+rows.length+' dòng…';
+    var done=function(r){ $('btnSend').disabled=false;
+      if(r && r.ok){ rows.forEach(function(o){o.gui='x';}); store.set('pa2_mic_logs',state.logs); renderLogs(); toast('Đã gửi '+r.added+' dòng (bỏ qua '+(r.skipped||0)+' dòng trùng)'); }
+      else { $('sendInfo').textContent='Gửi lỗi: '+((r&&r.error)||'không rõ'); } };
+    var fail=function(e){ $('btnSend').disabled=false; $('sendInfo').textContent='Gửi lỗi: '+(e&&e.message?e.message:e); };
+    if(IS_GAS){ google.script.run.withSuccessHandler(done).withFailureHandler(fail).saveLogs(payload); }
+    else{
+      var url=$('srvUrl').value.trim();
+      if(!url){ $('btnSend').disabled=false; $('cfgBox').open=true; toast('Dán link Apps Script ở mục Cài đặt (phần 6)'); return; }
+      fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'saveLogs',rows:payload})})
+        .then(function(r){return r.json();}).then(done).catch(fail);
+    }
+  };
+  $('btnCsv').onclick=function(){
+    if(!state.logs.length){ toast('Chưa có dữ liệu'); return; }
+    var lines=[COLS.map(function(c){return c[1];})].concat(state.logs.map(function(o){ return COLS.map(function(c){ return o[c[0]]; }); }));
+    var csv='﻿'+lines.map(function(r){ return r.map(function(v){ v=String(v==null?'':v); return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(','); }).join('\r\n');
+    try{
+      var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+      a.download='thu_micro_'+DEVICE+'.csv'; document.body.appendChild(a); a.click(); a.remove();
+    }catch(e){ toast('Không tải được: '+e.message); }
+  };
+  $('btnClear').onclick=function(){
+    var pend=state.logs.filter(function(o){return !o.gui;}).length;
+    if(pend && !state._clearArm){ state._clearArm=true; toast('Còn '+pend+' dòng chưa gửi. Bấm Xóa lần nữa để xóa hẳn.'); setTimeout(function(){state._clearArm=false;},4000); return; }
+    state.logs=[]; store.set('pa2_mic_logs',[]); renderLogs(); toast('Đã xóa nhật ký trên máy');
+  };
+
+  // ---------- 6. Gõ thử
+  function parseTyped(){
+    var r=VNQ.parseQty($('typed').value, curItem().qc), o=$('typedOut');
+    o.classList.toggle('err',!r.ok); o.textContent=r.ok?r.formula:r.error;
+    $('typedWarn').innerHTML=(r.warnings||[]).map(function(w){return '<div class="warn">⚠ '+w+'</div>';}).join('');
+  }
+  $('btnParse').onclick=parseTyped;
+  $('typed').addEventListener('keydown',function(e){ if(e.key==='Enter') parseTyped(); });
+})();
+</script>
+</body>
+</html>
