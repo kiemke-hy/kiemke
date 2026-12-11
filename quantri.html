@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản trị kiểm kê – PA2</title>
+<style>
+:root{--bg:#f6f4ee;--card:#fff;--ink:#26302b;--mut:#68736d;--line:#e2ded3;--acc:#2e8b6a;--accs:#e3f3ec;--warn:#b7791f;--warns:#fff4dc;--bad:#c9483c;--bads:#fbe7e4;--key:#f1efe8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px;line-height:1.45}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:24px;margin:6px 0 2px}h2{font-size:19px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+.mut{color:var(--mut);font-size:14px}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 14px;background:var(--key);color:var(--ink);cursor:pointer}
+.acc{background:var(--acc);color:#fff}.bad{background:var(--bad);color:#fff}.line{background:#fff;border:2px solid var(--line)}
+input,select{font:inherit;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.f label{display:block;font-weight:600;margin-bottom:4px}.f .mut{margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#faf9f5;position:sticky;top:0}
+td input{width:100%;padding:5px 7px;font-size:14px}
+.ok{color:var(--acc);font-weight:700}.no{color:var(--bad);font-weight:700}.wa{color:var(--warn);font-weight:700}
+.warn{background:var(--warns);border-left:5px solid #e7b340;padding:8px 12px;margin:6px 0;border-radius:0}
+.badw{background:var(--bads);border-left:5px solid var(--bad);padding:8px 12px;margin:6px 0;border-radius:0}
+.prog{height:14px;background:var(--key);border-radius:7px;overflow:hidden;margin:10px 0}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.st{display:inline-block;padding:2px 8px;border-radius:8px;font-size:13px;font-weight:700}
+.st-chua{background:var(--key);color:var(--mut)}.st-dang,.st-mo{background:var(--warns);color:var(--warn)}.st-dong{background:var(--accs);color:var(--acc)}
+.scroll{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.hide{display:none!important}
+details summary{cursor:pointer;font-weight:600}
+#printArea{display:none}
+@media print{
+  body{background:#fff} main,.noprint{display:none!important} #printArea{display:block}
+  .pin{border:1px dashed #999;padding:10px 12px;margin:0 0 8px;break-inside:avoid;font-family:"Times New Roman",serif;font-size:14px;display:inline-block;width:48%;margin-right:1%}
+  .pin b{font-size:20px}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Quản trị kiểm kê – Phương án 2</h1>
+  <div class="mut" id="hdInfo">Kho thành phẩm Hưng Yên</div>
+
+  <section class="card" id="cLogin">
+    <h2>Đăng nhập quản trị</h2>
+    <div class="row"><input id="admPin" type="password" inputmode="numeric" placeholder="PIN quản trị (xem sheet CauHinh)"><button class="acc" id="admBtn">Vào</button></div>
+    <div class="no" id="admErr" style="margin-top:6px"></div>
+  </section>
+
+  <div id="main" class="hide">
+  <section class="card">
+    <h2>1. Chuẩn bị dữ liệu cho kỳ kiểm kê</h2>
+    <div class="grid">
+      <div class="f"><label>Tên kỳ</label><input id="ky" placeholder="VD: Kiểm kê quý IV/2026" style="width:100%"></div>
+      <div class="f"><label>Danh mục hàng hóa (.xlsx)</label><input type="file" id="fDm" accept=".xlsx,.xls"><div class="mut">Cột Mã Hàng hóa, Mô tả, ĐVT, Quy cách…</div></div>
+      <div class="f"><label>Danh sách vị trí (.xlsx)</label><input type="file" id="fVt" accept=".xlsx,.xls"><div class="mut">Sheet "vt CHẴN", "vt KHO LẺ"</div></div>
+      <div class="f"><label>File hệ thống kiểm kê (.xlsx)</label><input type="file" id="fLich" accept=".xlsx,.xls"><div class="mut">Sheet "Lịch KK"</div></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="acc" id="btnRead">Đọc và kiểm tra</button><span class="mut" id="readMsg"></span></div>
+    <div id="sum"></div>
+  </section>
+
+  <section class="card hide" id="cUsers">
+    <h2>2. Người dùng và PIN</h2>
+    <div class="mut">Lấy từ Lịch KK. Sửa <b>Mã NV</b> thành mã nhân viên thật nếu muốn. PIN tạo ngẫu nhiên 4 số, mỗi kỳ tạo lại. Người ghi đăng nhập app bằng Mã NV + PIN.</div>
+    <div class="row" style="margin:10px 0"><button class="line" id="uAdd">+ Thêm người</button><button class="line" id="uPin">Tạo lại toàn bộ PIN</button></div>
+    <div class="scroll"><table id="uT"><thead><tr><th>Mã NV</th><th>Họ tên</th><th>Bộ phận</th><th>Vai trò</th><th>Khu vực</th><th>Nhóm</th><th>PIN</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card hide" id="cPush">
+    <h2>3. Nạp lên máy chủ</h2>
+    <div class="warn">Nạp lại sẽ <b>thay</b> danh sách dòng, danh mục và người dùng trên Google Sheet. Số đã đếm (sheet GhiNhan) <b>không bị xóa</b>. Mọi máy sẽ phải đăng nhập lại.</div>
+    <div class="row"><button class="acc" id="btnPush">Nạp lên máy chủ</button><span id="pushMsg" class="mut"></span></div>
+    <div class="prog"><i id="pushBar"></i></div>
+    <div class="row hide" id="pinBtns"><button class="line" id="btnPrint">In phiếu PIN</button><button class="line" id="btnCsv">Tải danh sách PIN (CSV)</button><span class="mut">Link app cho người ghi: <b id="appLink"></b></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Tiến độ đếm</h2>
+    <div class="row"><button class="line" id="btnOv">Tải tiến độ</button><span class="mut" id="ovMsg"></span></div>
+    <div id="ov"></div>
+  </section>
+
+  <section class="card">
+    <details><summary>Bắt đầu kỳ mới (cất số đã đếm của kỳ cũ)</summary>
+      <div class="mut" style="margin:8px 0">Đổi tên sheet GhiNhan và TrangThaiDay thành bản lưu có ngày giờ, tạo sheet trống cho kỳ mới. Dữ liệu cũ vẫn nằm trong Google Sheet.</div>
+      <div class="row"><input id="npConfirm" placeholder="Gõ XOA để xác nhận"><button class="bad" id="btnNp">Cất số kỳ cũ</button><span id="npMsg" class="mut"></span></div>
+    </details>
+  </section>
+  </div>
+</main>
+<div id="printArea"></div>
+
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="pa1core.js"></script>
+<script>
+(function () {
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+var SRV = (window.KK_CONFIG && window.KK_CONFIG.SERVER_URL) || '';
+var K = window.KK;
+var st = { t: '', M: null, P: null, D: null, users: [], lines: [], kvRows: [], dmRows: [] };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function pad(n, w) { n = String(n); while (n.length < w) n = '0' + n; return n; }
+function api(b) {
+  if (!SRV || /DAN_LINK/.test(SRV)) return Promise.reject(new Error('Chưa sửa link máy chủ trong config.js'));
+  b.t = b.t || st.t;
+  return fetch(SRV, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); });
+}
+try { st.t = sessionStorage.getItem('pa2_adm') || ''; } catch (e) {}
+function enter() { $('cLogin').classList.add('hide'); $('main').classList.remove('hide'); api({ a: 'ping' }).then(function (r) { if (r.ky) $('hdInfo').textContent = 'Kỳ hiện tại: ' + r.ky; $('ky').value = $('ky').value || r.ky || ''; }).catch(function () {}); }
+if (st.t) enter();
+$('admBtn').onclick = function () {
+  api({ a: 'adm_login', pin: $('admPin').value.trim() }).then(function (r) {
+    if (!r.ok) { $('admErr').textContent = r.error; return; }
+    st.t = r.t; try { sessionStorage.setItem('pa2_adm', r.t); } catch (e) {} enter();
+  }).catch(function (e) { $('admErr').textContent = 'Không kết nối được máy chủ: ' + e.message; });
+};
+$('admPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('admBtn').click(); });
+
+/* ---------- 1. đọc file bằng đúng bộ xử lý của phương án 1 ---------- */
+function readFile(inp) {
+  var f = inp.files[0]; if (!f) return Promise.reject(new Error('Chưa chọn file ' + inp.previousElementSibling.textContent));
+  return f.arrayBuffer().then(function (b) { return { wb: K.read(new Uint8Array(b)), name: f.name }; });
+}
+function dayCode(d) { return String(d).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'D').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+$('btnRead').onclick = function () {
+  $('readMsg').textContent = 'Đang đọc…'; $('sum').innerHTML = '';
+  Promise.all([readFile($('fDm')), readFile($('fVt')), readFile($('fLich'))]).then(function (a) {
+    var D = { products: K.parseProducts(a[0].wb), locations: K.parseLocations(a[1].wb), lich: K.parseLich(a[2].wb), stock: null };
+    var M = K.buildMaster(D, { loai: 'all', empty: 'day' });
+    var P = K.planSlips(M, K.autoSlips(M, 'day'), { blankRows: 0 });
+    st.D = D; st.M = M; st.P = P;
+    buildRows(); buildUsers(); renderSum();
+    $('readMsg').textContent = 'Đọc xong.';
+    ['cUsers', 'cPush'].forEach(function (id) { $(id).classList.remove('hide'); });
+  }).catch(function (e) { $('readMsg').innerHTML = '<span class="no">' + esc(e.message) + '</span>'; });
+};
+function buildRows() {
+  var M = st.M, P = st.P, byPh = {};
+  P.lines.forEach(function (l) { (byPh[l.phieu] = byPh[l.phieu] || []).push(l); });
+  st.lines = [];
+  P.phieu.forEach(function (ph) {
+    var L = (byPh[ph.id] || []).slice().sort(function (a, b) { return a.i - b.i; });   // theo thứ tự vị trí (Ô-Tầng)
+    L.forEach(function (l, j) {
+      var so = l.kv.replace(/\s+/g, '') + '-' + dayCode(l.day);
+      st.lines.push([so + '-' + pad(j + 1, 3), so, j + 1, l.kv, l.kho, l.day, l.o, l.tang, l.dot, l.ma, l.ten, l.dvt, l.qc || '', ph.groups, l.src || '']);
+    });
+  });
+  st.kvRows = M.kvList.map(function (k) {
+    var t = k.team || {};
+    return [k.kv, k.khos.join(', '), t.khoHang || '', t.th || '', k.groups, k.days.join('|'), t.to || '', t.dem || '', t.ghi || '', t.demB || '', t.ghiB || ''];
+  });
+  st.dmRows = []; st.D.products.map.forEach(function (p) { st.dmRows.push([p.ma, p.ten, p.dvt, p.qc || '', p.th, p.nc]); });
+}
+function renderSum() {
+  var M = st.M, h = '';
+  h += '<p><b>' + st.lines.length.toLocaleString('vi-VN') + '</b> dòng mã–vị trí · <b>' + M.kvList.length + '</b> khu vực · <b>' + st.kvRows.reduce(function (s, r) { return s + r[5].split('|').length; }, 0) + '</b> dãy · danh mục <b>' + st.dmRows.length.toLocaleString('vi-VN') + '</b> mã</p>';
+  (st.D.locations.warn || []).forEach(function (w) { h += '<div class="warn">' + esc(w) + '</div>'; });
+  M.warn.forEach(function (w) { h += '<div class="' + (w.lv === 'bad' ? 'badw' : 'warn') + '">' + esc(w.t) + (w.d && w.d.length ? '<details><summary>Xem</summary><div class="mut">' + esc(w.d.slice(0, 400).join(', ')) + '</div></details>' : '') + '</div>'; });
+  var teamKv = (st.D.lich.teams || []).map(function (t) { return t.kv; }), missKv = teamKv.filter(function (k) { return !M.kvList.some(function (x) { return x.kv === k; }); });
+  if (missKv.length) h += '<div class="badw">Khu vực có trong Lịch KK nhưng không có dòng nào trong danh sách vị trí: ' + esc(missKv.join(', ')) + ' – kiểm tra lại tên dãy.</div>';
+  h += '<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Khu vực</th><th>Kho</th><th>Số nhóm</th><th>Các dãy</th><th>Số dòng</th><th>Người ghi N1</th><th>Người ghi N2</th></tr></thead><tbody>' +
+    st.kvRows.map(function (r) { var n = st.lines.filter(function (l) { return l[3] === r[0]; }).length; return '<tr><td><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td><td>' + r[4] + '</td><td>' + esc(r[5].split('|').join(', ')) + '</td><td>' + n + '</td><td>' + esc(r[8]) + '</td><td>' + esc(r[10]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  $('sum').innerHTML = h;
+}
+
+/* ---------- 2. người dùng ---------- */
+function splitName(s) { s = String(s || '').trim(); if (!s) return null; var i = s.search(/\s*-\s*/); return i > 0 ? { ten: s.slice(0, i).trim(), bp: s.slice(i).replace(/^\s*-\s*/, '').trim() } : { ten: s, bp: '' }; }
+function newPin(used) { var p; do { p = String(1000 + Math.floor(Math.random() * 9000)); } while (used[p] || /^(\d)\1+$/.test(p) || p === '1234'); used[p] = 1; return p; }
+function buildUsers() {
+  var saved = {}; try { (JSON.parse(localStorage.getItem('pa2_users') || '[]')).forEach(function (u) { saved[u.ten + '|' + u.vaiTro + '|' + u.kv + '|' + u.nhom] = u; }); } catch (e) {}
+  var list = [], byName = {}, used = {};
+  (st.D.lich.teams || []).forEach(function (t) {
+    [['ghi', 'Ghi', 1], ['dem', 'Đếm', 1], ['ghiB', 'Ghi', 2], ['demB', 'Đếm', 2]].forEach(function (x) {
+      var p = splitName(t[x[0]]); if (!p) return;
+      var k = p.ten + '|' + x[1];
+      if (byName[k]) { if (byName[k].kv.split(',').indexOf(t.kv) < 0) byName[k].kv += ',' + t.kv; return; }
+      var u = { ma: '', ten: p.ten, bp: p.bp, vaiTro: x[1], kv: t.kv, nhom: x[2], pin: '' };
+      byName[k] = u; list.push(u);
+    });
+  });
+  list.forEach(function (u, i) { var s = saved[u.ten + '|' + u.vaiTro + '|' + u.kv + '|' + u.nhom]; u.ma = s && s.ma || 'NV' + pad(i + 1, 2); u.pin = s && s.pin || ''; if (u.pin) used[u.pin] = 1; });
+  list.forEach(function (u) { if (!u.pin) u.pin = newPin(used); });
+  st.users = list; renderUsers();
+}
+function saveUsers() { try { localStorage.setItem('pa2_users', JSON.stringify(st.users)); } catch (e) {} }
+function renderUsers() {
+  $('uT').tBodies[0].innerHTML = st.users.map(function (u, i) {
+    var inp = function (f, w) { return '<input data-i="' + i + '" data-f="' + f + '" value="' + esc(u[f]) + '"' + (w ? ' style="width:' + w + 'px"' : '') + '>'; };
+    return '<tr><td>' + inp('ma', 90) + '</td><td>' + inp('ten') + '</td><td>' + inp('bp') + '</td><td><select data-i="' + i + '" data-f="vaiTro"><option' + (u.vaiTro === 'Ghi' ? ' selected' : '') + '>Ghi</option><option' + (u.vaiTro === 'Đếm' ? ' selected' : '') + '>Đếm</option></select></td><td>' + inp('kv', 90) + '</td><td>' + inp('nhom', 46) + '</td><td>' + inp('pin', 70) + '</td><td><button class="line" data-del="' + i + '">Xóa</button></td></tr>';
+  }).join('');
+  saveUsers();
+}
+$('uT').addEventListener('input', function (e) { var t = e.target; if (t.dataset.f) { st.users[+t.dataset.i][t.dataset.f] = t.value.trim(); saveUsers(); } });
+$('uT').addEventListener('change', function (e) { var t = e.target; if (t.dataset.f) { st.users[+t.dataset.i][t.dataset.f] = t.value.trim(); saveUsers(); } });
+$('uT').addEventListener('click', function (e) { var b = e.target.closest('[data-del]'); if (b) { st.users.splice(+b.dataset.del, 1); renderUsers(); } });
+$('uAdd').onclick = function () { var used = {}; st.users.forEach(function (u) { used[u.pin] = 1; }); st.users.push({ ma: 'NV' + pad(st.users.length + 1, 2), ten: '', bp: '', vaiTro: 'Ghi', kv: '', nhom: 1, pin: newPin(used) }); renderUsers(); };
+$('uPin').onclick = function () { var used = {}; st.users.forEach(function (u) { u.pin = newPin(used); }); renderUsers(); };
+
+/* ---------- 3. nạp lên máy chủ ---------- */
+function chunks(rows, n) { var o = []; for (var i = 0; i < rows.length; i += n) o.push(rows.slice(i, i + n)); return o.length ? o : [[]]; }
+$('btnPush').onclick = function () {
+  var errs = [], seen = {};
+  st.users.forEach(function (u) {
+    if (!u.ma || !u.ten || !/^\d{4,8}$/.test(u.pin)) errs.push('Thiếu mã/tên hoặc PIN không phải 4–8 số: ' + (u.ten || u.ma));
+    var k = u.ma.toUpperCase(); if (seen[k]) errs.push('Trùng Mã NV ' + u.ma); seen[k] = 1;
+  });
+  if (errs.length) { $('pushMsg').innerHTML = '<span class="no">' + esc(errs.slice(0, 5).join(' · ')) + '</span>'; return; }
+  var jobs = [];
+  jobs.push({ sheet: 'KV', rows: st.kvRows });
+  chunks(st.lines, 1500).forEach(function (c) { jobs.push({ sheet: 'LINE', rows: c }); });
+  chunks(st.dmRows, 2500).forEach(function (c) { jobs.push({ sheet: 'DM', rows: c }); });
+  jobs.push({ sheet: 'USER', rows: st.users.map(function (u) { return [u.ma.toUpperCase(), u.ten, u.bp, u.vaiTro, u.kv, +u.nhom || 1, u.pin, 'Có']; }) });
+  var first = {}; jobs.forEach(function (j) { if (!first[j.sheet]) { j.first = true; first[j.sheet] = 1; } });
+  var i = 0; $('btnPush').disabled = true;
+  (function next() {
+    if (i >= jobs.length) {
+      return api({ a: 'adm_finish', ky: $('ky').value.trim() }).then(function (r) {
+        $('pushMsg').innerHTML = r.ok ? '<span class="ok">Đã nạp xong: ' + r.counts.LINE + ' dòng, ' + r.counts.DM + ' mã, ' + r.counts.USER + ' người dùng.</span>' : '<span class="no">' + esc(r.error) + '</span>';
+        $('pinBtns').classList.remove('hide'); $('btnPush').disabled = false;
+      });
+    }
+    var j = jobs[i];
+    $('pushMsg').textContent = 'Đang gửi ' + ({ KV: 'khu vực', LINE: 'dòng kiểm kê', DM: 'danh mục', USER: 'người dùng' })[j.sheet] + ' (' + (i + 1) + '/' + jobs.length + ')…';
+    api({ a: 'adm_put', sheet: j.sheet, first: !!j.first, rows: j.rows }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || 'lỗi');
+      i++; $('pushBar').style.width = Math.round(100 * i / jobs.length) + '%'; next();
+    }).catch(function (e) { $('pushMsg').innerHTML = '<span class="no">Lỗi ở bước ' + (i + 1) + ': ' + esc(e.message) + ' – bấm Nạp lại.</span>'; $('btnPush').disabled = false; });
+  })();
+};
+function appUrl() { return location.href.replace(/[^\/]*([?#].*)?$/, 'dem.html'); }
+$('appLink').textContent = appUrl();
+$('btnPrint').onclick = function () {
+  var ky = $('ky').value.trim();
+  $('printArea').innerHTML = st.users.map(function (u) {
+    return '<div class="pin"><div>' + esc(ky) + '</div><div><b>' + esc(u.ten) + '</b> – ' + esc(u.vaiTro) + ' · ' + esc(u.kv) + ' · Nhóm ' + esc(u.nhom) + '</div><div>Mã NV: <b>' + esc(u.ma) + '</b> &nbsp; PIN: <b>' + esc(u.pin) + '</b></div><div style="font-size:12px">' + esc(appUrl()) + '</div></div>';
+  }).join('');
+  window.print();
+};
+$('btnCsv').onclick = function () {
+  var rows = [['Mã NV', 'Họ tên', 'Bộ phận', 'Vai trò', 'Khu vực', 'Nhóm', 'PIN']].concat(st.users.map(function (u) { return [u.ma, u.ten, u.bp, u.vaiTro, u.kv, u.nhom, u.pin]; }));
+  var csv = '﻿' + rows.map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'PIN_nguoi_dung.csv'; document.body.appendChild(a); a.click(); a.remove();
+};
+
+/* ---------- tiến độ ---------- */
+$('btnOv').onclick = function () {
+  $('ovMsg').textContent = 'Đang tải…';
+  api({ a: 'adm_overview' }).then(function (r) {
+    if (!r.ok) { $('ovMsg').textContent = r.error; return; }
+    $('ovMsg').textContent = 'Cập nhật ' + new Date().toLocaleTimeString('vi-VN') + ' · ' + r.nLog + ' lượt ghi';
+    var lbl = { chua: 'Chưa đếm', dang: 'Đang đếm', dong: 'Đã đóng', mo: 'Mở lại' };
+    var h = '<div class="scroll"><table><thead><tr><th>Khu vực</th><th>Dãy</th><th>Dòng</th><th>Nhóm 1</th><th>Nhóm 2</th><th>Lệch 2 nhóm</th></tr></thead><tbody>';
+    r.kvs.forEach(function (k) {
+      k.days.forEach(function (d) {
+        var cell = function (g) { var x = d.g[g]; return x ? '<span class="st st-' + x.st + '">' + lbl[x.st] + '</span> ' + x.done + '/' + d.n : '—'; };
+        var l = k.soNhom === 2 && d.g[1] && d.g[1].st === 'dong' && d.g[2] && d.g[2].st === 'dong' ? (+d.g[1].lech ? '<span class="no">' + d.g[1].lech + ' mã</span>' : '<span class="ok">Khớp</span>') : '';
+        h += '<tr><td>' + esc(k.kv) + '</td><td><b>' + esc(d.day) + '</b></td><td>' + d.n + '</td><td>' + cell(1) + '</td><td>' + (k.soNhom === 2 ? cell(2) : '—') + '</td><td>' + l + '</td></tr>';
+      });
+    });
+    h += '</tbody></table></div>';
+    if (r.phatSinh.length) h += '<h3>Mã phát sinh (' + r.phatSinh.length + ')</h3><div class="scroll"><table><thead><tr><th>Dãy</th><th>Nhóm</th><th>D-Ô-T</th><th>Mã</th><th>SL</th><th>Người ghi</th></tr></thead><tbody>' + r.phatSinh.map(function (p) { return '<tr><td>' + esc(p.day) + '</td><td>' + p.nhom + '</td><td>' + esc(p.dot) + '</td><td>' + esc(p.ma) + '</td><td>' + esc(p.tong) + '</td><td>' + esc(p.ai) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if (r.may.length) h += '<h3>Máy đã gửi dữ liệu</h3><table><thead><tr><th>Máy</th><th>Người</th><th>Số lượt</th><th>Lần gửi cuối</th></tr></thead><tbody>' + r.may.map(function (m) { return '<tr><td>' + esc(m.may) + '</td><td>' + esc(m.ten) + '</td><td>' + m.n + '</td><td>' + esc(m.last) + '</td></tr>'; }).join('') + '</tbody></table><div class="mut">Số dòng còn nằm trên điện thoại (chưa gửi) chỉ xem được trên máy đó – màn hình điều phối đầy đủ làm ở giai đoạn 3.</div>';
+    $('ov').innerHTML = h;
+  }).catch(function (e) { $('ovMsg').textContent = e.message; });
+};
+$('btnNp').onclick = function () {
+  api({ a: 'adm_newPeriod', confirm: $('npConfirm').value.trim() }).then(function (r) { $('npMsg').innerHTML = r.ok ? '<span class="ok">Đã cất thành bản ' + esc(r.archived) + '</span>' : '<span class="no">' + esc(r.error) + '</span>'; });
+};
+})();
+</script>
+</body>
+</html>
