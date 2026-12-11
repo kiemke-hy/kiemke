@@ -683,15 +683,21 @@ var VNQ = (function () {
     if(micStream) stopMeter();
     var rec = new SR(); state.rec=rec;
     rec.lang='vi-VN'; rec.interimResults=true; rec.maxAlternatives=5; rec.continuous=false;
-    state.t0=Date.now(); state.tHeard=0; state.gotFinal=false;
+    state.t0=Date.now(); state.tHeard=0; state.gotFinal=false; state.interimAlts=null; clearTimeout(state.silT);
     $('heard').textContent='…'; $('heard').classList.add('interim'); $('status').textContent='Nói số lượng, ví dụ “ba mươi hộp lẻ mười tám”';
     rec.onstart=function(){ setMic(true); };
     rec.onresult=function(ev){
+      if(state.gotFinal) return;
       var res=ev.results[ev.results.length-1];
-      if(!res.isFinal){ $('heard').textContent=res[0].transcript; return; }
-      state.gotFinal=true; state.tHeard=Date.now();
       var alts=[]; for(var i=0;i<res.length;i++) alts.push({t:res[i].transcript, c:res[i].confidence});
-      handleHeard(alts);
+      if(!res.isFinal){
+        // iPhone (Safari) thường không gửi kết quả "cuối cùng": giữ lại câu tạm, im 1,2 giây thì tự chốt
+        $('heard').textContent=res[0].transcript; state.interimAlts=alts; state.tHeard=Date.now();
+        clearTimeout(state.silT);
+        state.silT=setTimeout(function(){ if(!state.gotFinal && state.interimAlts){ finishWith(state.interimAlts); try{rec.stop();}catch(e){} } },1200);
+        return;
+      }
+      state.tHeard=Date.now(); finishWith(alts);
     };
     rec.onerror=function(ev){
       setMic(false); $('heard').classList.remove('interim');
@@ -699,10 +705,13 @@ var VNQ = (function () {
       $('status').innerHTML='<b class="no">'+m+'</b>';
       if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){ logError(ev.error); }
     };
-    rec.onend=function(){ setMic(false); if(!state.gotFinal && $('heard').textContent==='…'){ $('heard').textContent='—'; $('heard').classList.remove('interim'); } };
+    rec.onend=function(){ setMic(false); clearTimeout(state.silT);
+      if(!state.gotFinal && state.interimAlts){ finishWith(state.interimAlts); return; }
+      if(!state.gotFinal && $('heard').textContent==='…'){ $('heard').textContent='—'; $('heard').classList.remove('interim'); } };
     try{ rec.start(); }catch(e){ $('status').textContent='Không bật được: '+e.message; setMic(false); }
   };
 
+  function finishWith(alts){ if(state.gotFinal) return; state.gotFinal=true; clearTimeout(state.silT); handleHeard(alts); }
   function handleHeard(alts){
     var qc=curItem().qc, pick=null, idx=0;
     for(var i=0;i<alts.length;i++){ var r=VNQ.parseQty(alts[i].t, qc); if(r.ok){ pick=r; idx=i; break; } }
