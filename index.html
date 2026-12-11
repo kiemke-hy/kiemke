@@ -143,8 +143,12 @@
   </section>
 
   <section class="card">
-    <h2>4. Bàn phím ghi phép tính (như ghi giấy)</h2>
+    <h2>4. Ghi phép tính (bàn phím hoặc nói)</h2>
     <div class="small">Ghi y như trên giấy: <b>Số hộp × Quy cách</b>, các phần nối bằng <b>+</b>. Ví dụ 100×45+38+20×45+32+36+20.</div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn-acc grow" id="exMic" style="min-height:64px">🎤 Nói phép tính</button>
+    </div>
+    <div class="small" id="exHeard">Ví dụ: “hai mươi nhân mười cộng bốn cộng mười lăm nhân mười”. Nói xong cụm nào, phép tính nối thêm vào cụm đó; sửa bằng bàn phím.</div>
     <div class="expr" id="exDisp">&nbsp;</div>
     <div class="formula" id="kpFormula">—</div>
     <div class="small" id="exInfo"></div>
@@ -371,6 +375,52 @@ var VNQ = (function () {
     return (neg ? '-' : '') + int + (parts[1] ? ',' + parts[1] : '');
   }
 
+
+  // ===== Đọc phép tính: "hai mươi nhân mười cộng bốn cộng mười lăm nhân mười" -> "20×10+4+15×10"
+  var ADDW = { 'cộng': 1, 'công': 1, 'cọng': 1, 'cổng': 1, '+': 1, 'và': 1, 'thêm': 1, 'lẻ': 1, 'lẽ': 1, 'với': 1, 'plus': 1 };
+  var MULW = { 'nhân': 1, 'nhăn': 1, 'nhơn': 1, 'nhan': 1, 'x': 1, 'lần': 1, 'nhận': 1 };
+  function parseExpr(text) {
+    var s = String(text || '').normalize('NFC').toLowerCase();
+    s = s.replace(/[×\*]/g, ' x ').replace(/\+/g, ' + ');
+    var tk = normalize(s).split(' ').filter(Boolean);
+    // gom ký hiệu
+    var out = [];
+    for (var i = 0; i < tk.length;) {
+      var t = tk[i];
+      if (MULW[t]) { out.push({ k: 'MUL' }); i++; continue; }
+      if (ADDW[t] && !(t === 'lẻ' && false)) { out.push({ k: 'ADD' }); i++; continue; }
+      var r = readNumber(tk, i);
+      if (r && r.i > i) { out.push({ k: 'N', v: r.v, single: (r.i - i === 1 && r.v < 10 && String(r.v).length === 1) }); i = r.i; continue; }
+      out.push({ k: 'W', w: t }); i++;
+    }
+    // đọc từng chữ số liền nhau: "một một một năm" / "1 1 1 5" -> 1115
+    var m = [], joined = false;
+    out.forEach(function (a) {
+      var prev = m[m.length - 1];
+      if (a.k === 'N' && a.single && prev && prev.k === 'N' && prev.digits) { prev.v = Number(String(prev.v) + String(a.v)); joined = true; return; }
+      if (a.k === 'N' && a.single) a.digits = true;
+      m.push(a);
+    });
+    var unknown = m.filter(function (a) { return a.k === 'W'; }).map(function (a) { return a.w; });
+    var seq = m.filter(function (a) { return a.k !== 'W'; });
+    // bỏ dấu thừa ở đầu/cuối, dấu lặp
+    while (seq.length && seq[0].k !== 'N') seq.shift();
+    while (seq.length && seq[seq.length - 1].k !== 'N') seq.pop();
+    var expr = '', err = '';
+    for (var j = 0; j < seq.length; j++) {
+      var a = seq[j], b = seq[j - 1];
+      if (a.k === 'N') {
+        if (b && b.k === 'N') { err = 'Thiếu "nhân" hoặc "cộng" giữa ' + b.v + ' và ' + a.v; break; }
+        expr += String(a.v);
+      } else {
+        if (b && b.k !== 'N') { expr = expr.slice(0, -1); }
+        expr += a.k === 'MUL' ? '×' : '+';
+      }
+    }
+    if (!seq.length) err = 'Không nghe thấy số';
+    return { ok: !err, expr: err ? '' : expr, error: err, joined: joined, unknown: unknown };
+  }
+
   function parseQty(text, catalogQc) {
     var res = { ok: false, empty: false, boxes: null, qc: null, qcSpoken: null, loose: null,
                 total: null, formula: '', warnings: [], error: '', norm: '' };
@@ -484,7 +534,7 @@ var VNQ = (function () {
     return res;
   }
 
-  return { parseQty: parseQty, normalize: normalize, symbolize: symbolize, fmt: fmt };
+  return { parseExpr: parseExpr, parseQty: parseQty, normalize: normalize, symbolize: symbolize, fmt: fmt };
 })();
 
 
@@ -767,7 +817,7 @@ var VNQ = (function () {
   function kpPress(k){
     var kp=state.kp; if(!kp.t0) kp.t0=Date.now();
     var ex=kp.ex, last=ex.slice(-1), isOp=function(c){return c==='×'||c==='+';};
-    if(k==='C'){ kp.ex=''; kp.t0=0; }
+    if(k==='C'){ kp.ex=''; kp.t0=0; kp.voice=[]; }
     else if(k==='⌫'){ kp.ex=ex.slice(0,-1); }
     else if(isOp(k)){ if(!ex) return; if(isOp(last)) kp.ex=ex.slice(0,-1)+k; else kp.ex=ex+k; }
     else { var cur=ex.split(/[×+]/).pop(); if(cur.length>=7) return; if(cur==='0') kp.ex=ex.slice(0,-1)+(k==='00'?'0':k); else if(!cur && k==='00') kp.ex=ex+'0'; else kp.ex=ex+k; }
@@ -793,14 +843,50 @@ var VNQ = (function () {
     f.classList.toggle('err', !!(c && !c.ok)); f.textContent = !c ? '—' : (c.ok?fmt(c.total):c.err);
     $('exInfo').textContent = (c && c.ok && c.boxes) ? ('Hộp: '+fmt(c.boxes)+' · Quy cách đã ghi: '+c.qcs.map(fmt).join('; ')+' · Lẻ: '+fmt(c.loose)) : '';
   }
+  // nói phép tính -> nối vào ô phép tính
+  var exRec=null;
+  $('exMic').onclick=function(){
+    if(!SR){ toast('Trình duyệt không hỗ trợ nhận dạng giọng nói'); return; }
+    if(exRec){ try{exRec.stop();}catch(e){} return; }
+    var rec=new SR(); exRec=rec; rec.lang='vi-VN'; rec.interimResults=true; rec.maxAlternatives=5; rec.continuous=false;
+    var done=false, lastAlts=null, silT=0, t0=Date.now(); if(!state.kp.t0) state.kp.t0=t0;
+    var btn=$('exMic'); btn.textContent='● Đang nghe… (chạm để dừng)'; btn.style.background='var(--bad)';
+    function finish(alts){
+      if(done) return; done=true; clearTimeout(silT);
+      var pick=null, idx=0;
+      for(var i=0;i<alts.length;i++){ var r=VNQ.parseExpr(alts[i].t); if(r.ok){ pick=r; idx=i; break; } }
+      if(!pick){ pick=VNQ.parseExpr(alts[0].t); }
+      var info='Máy nghe: “'+alts[idx].t+'”';
+      if(pick.ok){
+        var ex=state.kp.ex; state.kp.ex = ex ? (/[×+]$/.test(ex)?ex:ex+'+') + pick.expr : pick.expr;
+        state.kp.voice=(state.kp.voice||[]).concat([alts[idx].t]);
+        if(pick.joined) info+=' · ⚠ có số đọc từng chữ số, kiểm tra lại';
+        kpRender();
+      } else info+=' · <b class="no">'+pick.error+'</b>';
+      $('exHeard').innerHTML=esc(info).replace(/&lt;b class=&quot;no&quot;&gt;|&lt;\/b&gt;/g,'');
+    }
+    rec.onresult=function(ev){
+      if(done) return;
+      var res=ev.results[ev.results.length-1], alts=[];
+      for(var i=0;i<res.length;i++) alts.push({t:res[i].transcript});
+      if(!res.isFinal){ lastAlts=alts; $('exHeard').textContent='… '+alts[0].t; clearTimeout(silT);
+        silT=setTimeout(function(){ finish(lastAlts); try{rec.stop();}catch(e){} },1500); return; }
+      finish(alts);
+    };
+    rec.onerror=function(ev){ $('exHeard').innerHTML='<b class="no">'+(ERR[ev.error]||('Lỗi: '+ev.error))+'</b>'; };
+    rec.onend=function(){ exRec=null; btn.textContent='🎤 Nói phép tính'; btn.style.background=''; if(!done && lastAlts) finish(lastAlts); };
+    try{ rec.start(); }catch(e){ exRec=null; toast('Không bật được micro: '+e.message); }
+  };
+
   kpRender();
   $('kpSave').onclick=function(){
     var c=kpCalc(); if(!c||!c.ok){ toast('Chưa có phép tính hợp lệ'); return; }
     var sm=SAMPLES[state.sample], e=sm?expected(sm):'';
-    addLog({cach:'Bàn phím', cau:sm?sm.s:'(tự do)', nghe:state.kp.ex, khac:'', ketqua:c.f, tong:c.total, mongdoi:e,
+    var usedVoice=(state.kp.voice||[]).length>0;
+    addLog({cach:usedVoice?'Giọng → phép tính':'Bàn phím', cau:sm?sm.s:'(tự do)', nghe:usedVoice?state.kp.voice.join(' | ')+' ⇒ '+state.kp.ex:state.kp.ex, khac:'', ketqua:c.f, tong:c.total, mongdoi:e,
       dung: (sm && e!==null) ? (c.total===e?'Đúng':'Sai') : '', tumay:'', msNhan:'', msXacNhan: state.kp.t0?Date.now()-state.kp.t0:'',
       canhbao: c.qcs.length?('Quy cách ghi: '+c.qcs.join('; ')):'', tincay:''});
-    state.kp={ex:'',t0:0}; kpRender(); toast('Đã ghi: '+c.f);
+    state.kp={ex:'',t0:0,voice:[]}; kpRender(); $('exHeard').textContent=''; toast('Đã ghi: '+c.f);
   };
 
   // ---------- 5. Nhật ký
@@ -819,7 +905,7 @@ var VNQ = (function () {
     state.logs.slice().reverse().forEach(function(o,i){
       var tr=document.createElement('tr');
       var cls=o.dung==='Đúng'?'y':o.dung==='Sai'||o.dung==='Lỗi'?'n':'';
-      tr.innerHTML='<td>'+(state.logs.length-i)+'</td><td>'+(o.cach==='Bàn phím'?'⌨':'🎤')+'</td><td>'+esc(o.nghe)+'</td><td>'+esc(o.ketqua)+'</td><td class="tag '+cls+'">'+(o.dung||'')+'</td><td>'+(o.msXacNhan?(o.msXacNhan/1000).toFixed(1):'')+'</td>';
+      tr.innerHTML='<td>'+(state.logs.length-i)+'</td><td>'+(o.cach==='Bàn phím'?'⌨':o.cach==='Giọng → phép tính'?'🎤⌨':'🎤')+'</td><td>'+esc(o.nghe)+'</td><td>'+esc(o.ketqua)+'</td><td class="tag '+cls+'">'+(o.dung||'')+'</td><td>'+(o.msXacNhan?(o.msXacNhan/1000).toFixed(1):'')+'</td>';
       tb.appendChild(tr);
     });
     var v=state.logs.filter(function(o){return o.cach==='Giọng nói' && (o.dung==='Đúng'||o.dung==='Sai');});
