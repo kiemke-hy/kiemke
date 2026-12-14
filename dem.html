@@ -588,10 +588,17 @@ function sync() {
   return api({ a: 'save', recs: batch }).then(function (r) {
     if (!r.ok) throw new Error(r.error || 'lỗi');
     var got = {}; (r.ids || []).forEach(function (i) { got[i] = 1; });
+    (r.bad || []).forEach(function (i) { got[i] = 0; });
+    var rej = batch.filter(function (x) { return (r.bad || []).indexOf(x.id) >= 0; });
+    if (rej.length) {
+      var keep = store.get('pa2_bad', []); rej.forEach(function (x) { x.why = (r.why || {})[x.id] || ''; keep.push(x); }); store.set('pa2_bad', keep);
+      S.q = S.q.filter(function (x) { return (r.bad || []).indexOf(x.id) < 0; });
+      toast('Máy chủ không nhận ' + rej.length + ' dòng: ' + (rej[0].why || '') + ' – mở lại dòng đó để sửa');
+    }
+    batch.forEach(function (x) { if (x.loai === 'ps' && r.psCode && r.psCode[x.key]) x.maDong = r.psCode[x.key]; });
     batch.forEach(function (x) { if (got[x.id] && S.D && S.D.day === x.day && S.D.nhom === +x.nhom) { (S.D.hist[x.key] = S.D.hist[x.key] || []).push(x); } });
     S.q = S.q.filter(function (x) { return !got[x.id]; }); qsave();
     if (S.D) cacheDay();
-    if ((r.bad || []).length) toast((r.bad || []).length + ' dòng bị máy chủ từ chối – báo kế toán');
     if ((r.reopened || []).length) toast('Dãy ' + r.reopened.join(', ') + ' đã mở lại – nhớ Đóng dãy lại');
   }).catch(function () {}).then(function () { syncing = false; qpill(); if (S.q.length && navigator.onLine) setTimeout(sync, 4000); });
 }
@@ -734,9 +741,10 @@ function renderDay(keepScroll) {
   $('dySub').textContent = S.kv + ' · đã ghi ' + done + '/' + plan + (D.st === 'dong' ? ' · ĐÃ ĐÓNG' : D.st === 'mo' ? ' · mở lại' : '');
   var html = L.filter(function (l) { return !f || norm(l.ma + ' ' + l.ten + ' ' + l.dot).indexOf(f) >= 0; }).map(function (l) {
     var r = statusOf(l), cls = !r ? '' : l.loai === 'ps' || r.maDoi ? 'd-ps' : 'd-' + r.tt;
-    var code = l.ma ? (r && r.maDoi ? '<s style="color:var(--mut);font-weight:500">' + esc(l.ma) + '</s> ' + esc(r.maDoi) : esc(l.ma)) : '<span class="mut" style="font-weight:500">(ô chưa có mã)</span>';
-    var tag = l.loai === 'ps' ? '<span class="tag tg-ps">phát sinh</span>' : r && r.maDoi ? '<span class="tag tg-doi">mã khác</span>' : '';
-    var v = !r ? '' : r.tt === 'ghi' ? fmt(r.tong != null ? r.tong : calcExpr(r.bt)) : r.tt === 'khong' ? '<span style="color:var(--warn);font-size:15px">Không có</span>' : '<span style="color:var(--warn);font-size:15px">Trống</span>';
+    var code = !l.ma && r && r.maDoi ? esc(r.maDoi) + '<span class="tag tg-doi">mã thực tế</span>' : l.ma ? (r && r.maDoi ? '<s style="color:var(--mut);font-weight:500">' + esc(l.ma) + '</s> ' + esc(r.maDoi) : esc(l.ma)) : '<span class="mut" style="font-weight:500">(ô chưa có mã)</span>';
+    var tag = l.loai === 'ps' ? '<span class="tag tg-ps">phát sinh</span>' : r && r.maDoi && l.ma ? '<span class="tag tg-doi">mã khác</span>' : '';
+    var noMa = r && r.tt === 'ghi' && !l.ma && !r.maDoi;
+    var v = noMa ? '<span style="color:var(--bad);font-size:14px">⚠ chưa chọn mã<br>' + fmt(r.tong != null ? r.tong : calcExpr(r.bt)) + '</span>' : !r ? '' : r.tt === 'ghi' ? fmt(r.tong != null ? r.tong : calcExpr(r.bt)) : r.tt === 'khong' ? '<span style="color:var(--warn);font-size:15px">Không có</span>' : '<span style="color:var(--warn);font-size:15px">Trống</span>';
     var nm = r && r.maDoi ? catName(r.maDoi) : l.ten;
     return '<div class="r" data-key="' + esc(l.key) + '"><div class="p"><i class="dot ' + cls + '"></i>' + esc(posLabel(l.dot)) + '</div><div style="min-width:0"><div class="c">' + code + tag + '</div><div class="n">' + esc(nm || '') + (r && r.tt === 'ghi' ? ' · ' + esc(String(r.bt).split('|').join(' + ')) : '') + '</div></div><div class="v">' + v + '</div></div>';
   }).join('');
@@ -775,7 +783,7 @@ function renderEdit() {
   $('edProg').textContent = S.day + (idx >= 0 ? ' · dòng ' + (idx + 1) + '/' + plan.length : ' · phát sinh');
   $('edPos').textContent = l.dot + (l.loai === 'ps' ? '  · mã phát sinh' : '');
   var ma = E.maDoi || l.ma;
-  $('edMa').innerHTML = E.maDoi ? '<s style="color:var(--mut);font-size:18px">' + esc(l.ma) + '</s> ' + esc(E.maDoi) + ' <span class="tag tg-doi">mã khác</span>' : (ma ? esc(ma) : '<span class="mut">Ô chưa có mã trên danh sách</span>');
+  $('edMa').innerHTML = E.maDoi && !l.ma ? esc(E.maDoi) + ' <span class="tag tg-doi">mã thực tế</span>' : E.maDoi ? '<s style="color:var(--mut);font-size:18px">' + esc(l.ma) + '</s> ' + esc(E.maDoi) + ' <span class="tag tg-doi">mã khác</span>' : (ma ? esc(ma) : '<span style="color:var(--bad);font-size:20px">Ô chưa có mã – bấm “Chọn mã hàng” nếu ô có hàng</span>');
   $('edNm').textContent = (E.maDoi ? catName(E.maDoi) || '(ngoài danh mục)' : l.ten || '') + (ma ? ' · ' + (E.maDoi ? catDvt(E.maDoi) : l.dvt || '') : '');
   var sv = '';
   if (r && r.tt === 'ghi' && !E.replace) {
@@ -797,7 +805,10 @@ function renderEdit() {
   }).join('');
   var cs = [];
   if (l.loai === 'plan' && l.ma) { cs.push(['khong', '⊘ Không có hàng<br><small>mã trên danh sách</small>']); cs.push(['doi', E.maDoi ? '↺ Bỏ mã khác' : '⇄ Hàng là mã khác<br><small>ghi mã đánh lại</small>']); }
-  if (l.loai === 'plan' && !l.ma) cs.push(['trong', '□ Ô trống<br><small>không có hàng</small>']);
+  if (l.loai === 'plan' && !l.ma) {
+    cs.push(['doi', E.maDoi ? '↺ Bỏ mã đã chọn' : '⌕ Chọn mã hàng<br><small>ô này có hàng</small>']);
+    if (!E.maDoi) cs.push(['trong', '□ Ô trống<br><small>không có hàng</small>']);
+  }
   cs.push(['them', '+ Thêm mã khác<br><small>cùng ô này</small>']);
   if (l.loai === 'ps' && r) cs.push(['xoa', '✕ Xóa dòng phát sinh']);
   $('edCases').innerHTML = cs.map(function (c) { return '<button data-c="' + c[0] + '">' + c[1] + '</button>'; }).join('');
@@ -832,8 +843,12 @@ function saveGhi() {
   var E = S.ed;
   if (!E.ex) { $('edErr').textContent = 'Nhập phép tính trước khi lưu'; return; }
   if (/[×+]$/.test(E.ex)) { $('edErr').textContent = 'Phép tính chưa xong – nhập tiếp số sau dấu ' + E.ex.slice(-1); return; }
+  if (!E.line.ma && !E.maDoi) {
+    $('edErr').textContent = 'Ô này chưa có mã – chọn mã hàng trước rồi mới Lưu';
+    openPick({ mode: 'doi', from: 'vEdit', title: 'Ô ' + E.line.dot + ' có mã hàng nào?' });
+    return;
+  }
   var cl = curClusters().concat([E.ex]);
-  if (E.line.loai === 'ps' && !E.line.ma) { $('edErr').textContent = 'Chưa chọn mã'; return; }
   record('ghi', cl.join('|'));
   toast('Đã lưu ' + posLabel(E.line.dot) + ' ' + (E.maDoi || E.line.ma || '') + ': ' + fmt(calcExpr(cl.join('|'))));
   nextLine();
@@ -931,7 +946,13 @@ $('pkList').onclick = function (e) {
     return;
   }
   var ma = it.dataset.ma;
-  if (p.mode === 'doi') { S.ed.maDoi = ma; show('vEdit'); renderEdit(); toast('Mã thực tế: ' + ma + ' – nhập số rồi Lưu'); return; }
+  if (p.mode === 'doi') {
+    S.ed.maDoi = ma; show('vEdit');
+    var cur = statusOf(S.ed.line);
+    if (!S.ed.line.ma && cur && cur.tt === 'ghi' && !cur.maDoi && !S.ed.ex) { record('ghi', cur.bt); toast('Đã gắn mã ' + ma + ' cho số đã ghi'); renderEdit(); return; }
+    if (S.ed.ex && !/[×+]$/.test(S.ed.ex) && !S.ed.line.ma) { saveGhi(); return; }
+    renderEdit(); toast('Mã thực tế: ' + ma + ' – nhập số rồi Lưu'); return;
+  }
   if (p.mode === 'them') {
     var draft = { key: 'P-' + uid(), maDong: '', loai: 'ps', dot: p.dot, o: p.o || '', tang: p.tang || '', ma: ma, ten: catName(ma), dvt: catDvt(ma), stt: 9999 };
     S.ed = null; show('vEdit'); openEdit(draft.key, draft);
@@ -941,9 +962,10 @@ $('dyAdd').onclick = function () { openPick({ mode: 'o', from: 'vDay', title: 'M
 
 /* ---------- đóng dãy & so 2 nhóm ---------- */
 $('dyClose').onclick = function () {
-  var miss = allLines().filter(function (l) { return l.loai === 'plan' && !statusOf(l); });
+  var noMa = allLines().filter(function (l) { var r = statusOf(l); return r && r.tt === 'ghi' && !l.ma && !r.maDoi; });
+  var miss = noMa.concat(allLines().filter(function (l) { return l.loai === 'plan' && !statusOf(l); }));
   if (miss.length) {
-    toast('Còn ' + miss.length + ' dòng chưa có kết quả – ghi số, "Không có" hoặc "Ô trống"');
+    toast(noMa.length ? noMa.length + ' ô đã ghi số nhưng chưa chọn mã – mở dòng đó, bấm “Chọn mã hàng”' : 'Còn ' + miss.length + ' dòng chưa có kết quả – ghi số, "Không có" hoặc "Ô trống"');
     S.filter = ''; $('dyFilter').value = ''; renderDay();
     var el = document.querySelector('[data-key="' + miss[0].key.replace(/"/g, '') + '"]'); if (el) { el.classList.add('cur'); el.scrollIntoView({ block: 'center' }); }
     return;
