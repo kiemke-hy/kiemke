@@ -186,8 +186,8 @@
   };
   K.rangeDays = (txt, allDays) => {
     const res = []; const s = K.txt(txt);
-    for (const part of s.split('+')) {
-      const m = /([A-Z]+)\s*(\d+)\s*-+>\s*([A-Z]*)\s*(\d+)/i.exec(part);
+    for (const part of s.split(/[+,;]/)) {   /* PA2: nhận cả danh sách cách nhau dấu phẩy, chấm phẩy (VD "A36, A37, A38") */
+      const m = /([A-Z]+)\s*(\d+)\s*(?:-+>|-|–|đến)\s*([A-Z]+\s*(?=\d)|)(\d+)/i.exec(part);
       if (m) { const w = m[2].length; for (let i = +m[2]; i <= +m[4]; i++) res.push(m[1].toUpperCase() + String(i).padStart(w, '0')); continue; }
       const one = /^\s*([A-Z]+\d+)\s*$/i.exec(part); if (one) { res.push(one[1].toUpperCase()); continue; }
       const nn = K.norm(part); if (nn) for (const d of allDays) if (K.norm(d).includes(nn)) res.push(d);
