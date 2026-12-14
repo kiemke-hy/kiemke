@@ -527,8 +527,19 @@ var S = {
   t: store.get('pa2_t', ''), user: store.get('pa2_user', null), boot: store.get('pa2_boot', null),
   kv: store.get('pa2_kv', ''), nhom: store.get('pa2_nhom', 1), day: '', D: null,
   q: store.get('pa2_q', []), cat: null, catIdx: null, mic: store.get('pa2_mic', true),
-  ed: null, pick: null, filter: ''
+  ed: null, pick: null, filter: '', period: store.get('pa2_period', '')
 };
+// đổi kỳ kiểm kê: bỏ dữ liệu cũ trên máy (danh sách dãy đã lưu, dòng chưa gửi của kỳ trước)
+function setPeriod(p) {
+  if (!p) return;
+  if (S.period && S.period !== p) {
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('pa2_day_') === 0) localStorage.removeItem(k); }); } catch (e) {}
+    var old = S.q.filter(function (x) { return x.ky && x.ky !== p; });
+    if (old.length) { S.q = S.q.filter(function (x) { return !(x.ky && x.ky !== p); }); store.set('pa2_q', S.q); setTimeout(function () { toast('Đã bỏ ' + old.length + ' dòng chưa gửi của kỳ trước'); }, 500); }
+    S.D = null;
+  }
+  S.period = p; store.set('pa2_period', p);
+}
 var MAY = store.get('pa2_may', ''); if (!MAY) { MAY = 'M' + Math.random().toString(36).slice(2, 7).toUpperCase(); store.set('pa2_may', MAY); }
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 var fmt = function (n) { return n == null || isNaN(n) ? '' : Number(n).toLocaleString('vi-VN', { maximumFractionDigits: 3 }); };
@@ -600,9 +611,19 @@ function sync() {
     S.q = S.q.filter(function (x) { return !got[x.id]; }); qsave();
     if (S.D) cacheDay();
     if ((r.reopened || []).length) toast('Dãy ' + r.reopened.join(', ') + ' đã mở lại – nhớ Đóng dãy lại');
-  }).catch(function () {}).then(function () { syncing = false; qpill(); if (S.q.length && navigator.onLine) setTimeout(sync, 4000); });
+  }).catch(function () {}).then(function () { syncing = false; qpill(); hb(); if (S.q.length && navigator.onLine) setTimeout(sync, 4000); });
+}
+var hbLast = 0, hbN = -1;
+function hb() {
+  if (!S.t || !navigator.onLine) return;
+  var n = S.q.length, now = Date.now();
+  if (now - hbLast < 30000 && n === hbN) return;
+  if (n === 0 && hbN === 0 && now - hbLast < 300000) return;
+  hbLast = now; hbN = n;
+  api({ a: 'hb', may: MAY, n: n, day: S.day || '' }).catch(function () {});
 }
 setInterval(sync, 15000);
+setInterval(hb, 30000);
 window.addEventListener('online', function () { qpill(); sync(); });
 window.addEventListener('offline', qpill);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
@@ -614,7 +635,7 @@ $('lgBtn').onclick = function () {
   $('lgBtn').disabled = true; $('lgErr').textContent = '';
   api({ a: 'login', ma: ma, pin: pin }).then(function (r) {
     if (!r.ok) { $('lgErr').textContent = r.error; return; }
-    S.t = r.t; S.user = r.user; store.set('pa2_t', S.t); store.set('pa2_user', S.user);
+    S.t = r.t; S.user = r.user; store.set('pa2_t', S.t); store.set('pa2_user', S.user); setPeriod(r.period);
     if (!S.kv || S.user.ma !== store.get('pa2_lastma', '')) { S.kv = String(S.user.kv || '').split(/[,; ]+/)[0]; S.nhom = S.user.nhom || 1; }
     store.set('pa2_lastma', S.user.ma); $('lgPin').value = '';
     show('vHome'); renderHome(); loadBoot(); sync();
@@ -628,7 +649,7 @@ function loadBoot() {
   if (!navigator.onLine) { $('hmMsg').textContent = 'Mất mạng – đang dùng dữ liệu đã lưu trên máy.'; return Promise.resolve(); }
   return api({ a: 'boot' }).then(function (r) {
     if (!r.ok) { $('hmMsg').textContent = r.error; return; }
-    S.boot = r; store.set('pa2_boot', r); renderHome(); loadCatalog(r.ver);
+    setPeriod(r.period); S.boot = r; store.set('pa2_boot', r); renderHome(); loadCatalog(r.ver);
   }).catch(function (e) { $('hmMsg').textContent = 'Không tải được: ' + e.message; });
 }
 function renderHome() {
@@ -648,9 +669,9 @@ function renderHome() {
   var lbl = { chua: 'Chưa đếm', dang: 'Đang đếm', dong: 'Đã đóng', mo: 'Mở lại – đếm lại' };
   $('hmDays').innerHTML = K.days.map(function (d) {
     var g = d.g[S.nhom] || {}, o = K.soNhom === 2 ? d.g[S.nhom === 1 ? 2 : 1] : null;
-    var cls = g.st === 'dong' && +g.lech > 0 ? 'st-lech' : 'st-' + g.st;
+    var cls = K.chot ? 'st-dong' : g.st === 'dong' && +g.lech > 0 ? 'st-lech' : 'st-' + g.st;
     var local = S.q.filter(function (x) { return x.day === d.day && +x.nhom === S.nhom; }).length;
-    return '<button class="dcard ' + cls + '" data-day="' + esc(d.day) + '"><b>' + esc(d.day) + '</b><span>' + (lbl[g.st] || '') + ' · ' + (g.done || 0) + '/' + d.n + '</span>' +
+    return '<button class="dcard ' + cls + '" data-day="' + esc(d.day) + '"><b>' + esc(d.day) + '</b><span>' + (K.chot ? '<span style="color:var(--acc)">Đã chốt lần 1 🔒</span>' : (lbl[g.st] || '')) + ' · ' + (g.done || 0) + '/' + d.n + '</span>' +
       (o ? '<span>Nhóm ' + (S.nhom === 1 ? 2 : 1) + ': ' + (lbl[o.st] || '') + '</span>' : '') +
       (g.st === 'dong' && g.lech !== '' && g.lech != null ? '<span style="color:' + (+g.lech ? 'var(--bad)' : 'var(--acc)') + '">' + (+g.lech ? g.lech + ' mã lệch' : 'Khớp 2 nhóm') + '</span>' : '') +
       (local ? '<span style="color:var(--warn)">' + local + ' dòng chưa gửi</span>' : '') + '</button>';
@@ -684,6 +705,8 @@ function loadCatalog(ver, force) {
     $('hmMsg').textContent = 'Đã tải danh mục: ' + S.cat.length.toLocaleString('vi-VN') + ' mã' + (ok ? '' : ' (máy không đủ chỗ lưu – sẽ tải lại lần sau)');
   }).catch(function () { $('hmMsg').textContent = 'Chưa tải được danh mục – thử lại khi có mạng.'; });
 }
+function kvInfo() { return S.boot ? S.boot.kvs.filter(function (k) { return k.kv === S.kv; })[0] : null; }
+function kvChot() { var k = kvInfo(); return !!(k && k.chot); }
 function catName(ma) { var c = S.catIdx && S.catIdx[ma]; return c ? c[1] : ''; }
 function catDvt(ma) { var c = S.catIdx && S.catIdx[ma]; return c ? c[2] : ''; }
 
@@ -749,8 +772,11 @@ function renderDay(keepScroll) {
     return '<div class="r" data-key="' + esc(l.key) + '"><div class="p"><i class="dot ' + cls + '"></i>' + esc(posLabel(l.dot)) + '</div><div style="min-width:0"><div class="c">' + code + tag + '</div><div class="n">' + esc(nm || '') + (r && r.tt === 'ghi' ? ' · ' + esc(String(r.bt).split('|').join(' + ')) : '') + '</div></div><div class="v">' + v + '</div></div>';
   }).join('');
   $('dyRows').innerHTML = html || '<div class="wrap mut">Không có dòng nào khớp.</div>';
+  var locked = kvChot();
+  $('dyClose').classList.toggle('hide', locked); $('dyAdd').classList.toggle('hide', locked);
   var c = D.cmp, box = $('dyCmp');
-  if (c && c.soNhom === 2 && c.ready) {
+  if (locked) { box.classList.remove('hide'); box.innerHTML = '<b style="color:var(--acc)">' + esc(S.kv) + ' đã chốt lần 1 ✓</b><div class="mut">Số liệu đã khóa. Đếm lại các ngày sau làm trên phiếu in và file Excel.</div>'; }
+  else if (c && c.soNhom === 2 && c.ready) {
     box.classList.remove('hide');
     box.innerHTML = c.lech.length ? '<b style="color:var(--bad)">Lệch ' + c.lech.length + ' mã giữa 2 nhóm</b><div class="mut">Chạm để xem và đếm lại</div>' : '<b style="color:var(--acc)">2 nhóm khớp hoàn toàn ✓</b>';
   } else box.classList.add('hide');
@@ -770,6 +796,7 @@ function calcExpr(bt) {
 }
 function lineByKey(key) { return allLines().filter(function (l) { return l.key === key; })[0]; }
 function openEdit(key, draft) {
+  if (kvChot()) { toast(S.kv + ' đã chốt lần 1 – số liệu đã khóa, không sửa trên app'); return; }
   var l = draft || lineByKey(key); if (!l) return;
   var r = statusOf(l);
   S.ed = { line: l, ex: '', maDoi: r && r.maDoi || '', replace: false, voice: [] };
@@ -834,7 +861,7 @@ $('edKeys').onclick = function (e) { var b = e.target.closest('[data-k]'); if (b
 function record(tt, bt, extra) {
   var l = S.ed.line;
   var x = { id: uid(), tm: stamp(), day: S.day, nhom: S.nhom, kv: S.kv, key: l.key, maDong: l.maDong || '', loai: l.loai, dot: l.dot, o: l.o || '', tang: l.tang || '',
-            ma: l.ma || '', maDoi: S.ed.maDoi || '', tt: tt, bt: bt || '', tong: tt === 'ghi' ? calcExpr(bt) : 0, may: MAY, ten: S.user ? S.user.ten : '' };
+            ma: l.ma || '', maDoi: S.ed.maDoi || '', tt: tt, bt: bt || '', tong: tt === 'ghi' ? calcExpr(bt) : 0, may: MAY, ten: S.user ? S.user.ten : '', ky: S.period || '' };
   if (extra) Object.keys(extra).forEach(function (k) { x[k] = extra[k]; });
   S.q.push(x); qsave(); sync();
   return x;
