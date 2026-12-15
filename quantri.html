@@ -33,9 +33,18 @@ td input,td select{width:100%;padding:5px 7px;font-size:14px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .hide{display:none!important}
 details summary{cursor:pointer;font-weight:600}
-.kvb{border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
-.kvh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;background:#faf9f5;border-bottom:1px solid var(--line)}
-.kvh b{font-size:18px}
+.kvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;margin-top:10px}
+.kvb{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.kvh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 10px;background:#faf9f5;border-bottom:1px solid var(--line)}
+.kvh b{font-size:16px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:5px;padding:8px}
+.dc{border-radius:8px;padding:4px 6px;font-size:12px;line-height:1.25;border:1px solid var(--line);background:var(--key);color:var(--mut)}
+.dc b{display:block;font-size:13.5px;color:var(--ink)}
+.dc.dang{background:var(--warns);border-color:#ecd39a}.dc.dong{background:var(--accs);border-color:#a9d6c3}.dc.lech{background:var(--bads);border-color:#e9aaa3}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px;border:1px solid var(--line)}
+.dcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.dcs .card{margin:0;padding:8px 12px;cursor:pointer}.dcs .card.on{outline:3px solid var(--acc)}
+.num{text-align:right;white-space:nowrap}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
 .tabs button.on{background:var(--acc);color:#fff}
 .role{font-size:13px;padding:3px 9px;border-radius:99px;background:var(--accs);color:var(--acc);font-weight:700}
@@ -62,6 +71,7 @@ details summary{cursor:pointer;font-weight:600}
   <div id="main" class="hide">
   <div class="tabs" id="tabs">
     <button data-tab="dp" class="on">Điều phối</button>
+    <button data-tab="dc">Đối chiếu sổ</button>
     <button data-tab="xuat">Xuất file &amp; in phiếu</button>
     <button data-tab="nd" class="qt">Người dùng &amp; PIN</button>
     <button data-tab="dl" class="qt">Chuẩn bị dữ liệu</button>
@@ -75,10 +85,32 @@ details summary{cursor:pointer;font-weight:600}
       <div class="row"><label class="mut"><input type="checkbox" id="auto" checked> Tự cập nhật 30 giây</label><button class="line sm" id="btnOv">Cập nhật</button><span class="mut" id="ovMsg"></span></div>
     </div>
     <div id="ovSum" class="row" style="margin:10px 0"></div>
-    <div id="ovKv"></div>
+    <div class="legend"><span><i style="background:var(--key)"></i>Chưa đếm</span><span><i style="background:var(--warns)"></i>Đang đếm / chờ nhóm kia</span><span><i style="background:var(--accs)"></i>Đã đóng, khớp</span><span><i style="background:var(--bads)"></i>Lệch 2 nhóm</span><span>Số trên ô: dòng đã ghi / tổng dòng (N1 · N2)</span></div>
+    <div id="ovKv" class="kvgrid"></div>
     <h3>Điện thoại còn dòng chưa gửi</h3><div id="ovHb" class="mut">—</div>
     <h3>Mã phát sinh</h3><div id="ovPs" class="mut">—</div>
     <h3>Quy cách thực tế khác danh mục</h3><div class="mut">Quy cách người đếm ghi (số sau dấu ×) so với cột quy cách trong danh mục – dùng để cập nhật danh mục.</div><div id="ovQc">—</div>
+  </section>
+
+  <!-- ĐỐI CHIẾU SỔ -->
+  <section class="card tab hide" id="t-dc">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Đối chiếu với sổ sách (trực tuyến)</h2>
+      <div class="row"><label class="mut"><input type="checkbox" id="dcAuto" checked> Tự cập nhật 60 giây</label><button class="line sm" id="dcLoad">Cập nhật</button><span class="mut" id="dcMsg"></span></div>
+    </div>
+    <div class="mut">Số kiểm kê lấy từ số mới nhất trên app (chưa chốt). Khu vực 2 nhóm: lấy số khi 2 nhóm khớp; đang lệch hoặc mới 1 nhóm đếm thì tạm lấy số nhóm 1 (hoặc nhóm đã đếm) và xếp "Đang đếm". Người đếm không thấy màn hình này.</div>
+    <details class="qt" style="margin:10px 0"><summary>Nạp tồn sổ lên máy chủ</summary>
+      <div class="row" style="margin-top:8px"><input type="file" id="dcTon" accept=".xlsx,.xls"><span id="dcTonKho" class="row mut"></span><button class="acc sm" id="dcTonPush">Đẩy tồn sổ lên</button><span class="mut" id="dcTonMsg"></span></div>
+      <div class="mut">Dùng Báo cáo tồn kho ngày kiểm kê. Nạp lại thì thay toàn bộ. Tồn này cũng được dùng khi xuất file nhập liệu nếu không chọn file tồn khác.</div>
+    </details>
+    <div class="mut" id="dcTonInfo"></div>
+    <div class="dcs" id="dcSum"></div>
+    <div class="row" style="margin:6px 0">
+      <input id="dcQ" placeholder="Tìm mã / tên" style="width:220px"><select id="dcKv"><option value="">Tất cả khu vực</option></select>
+      <label class="mut"><input type="checkbox" id="dcCho"> Chỉ mã đã đếm xong</label>
+      <button class="line sm" id="dcCsv">Tải CSV</button><span class="mut" id="dcCount"></span>
+    </div>
+    <div class="scroll" style="max-height:600px"><table id="dcT"><thead><tr><th>Mã</th><th>Tên hàng hóa</th><th>ĐVT</th><th class="num">Tồn sổ</th><th class="num">Kiểm kê</th><th class="num">Chênh lệch</th><th class="num">Giá trị chênh</th><th>Tình trạng</th><th>Khu vực</th><th>Dãy</th></tr></thead><tbody></tbody></table></div>
   </section>
 
   <!-- XUẤT FILE & IN PHIẾU -->
@@ -103,7 +135,7 @@ details summary{cursor:pointer;font-weight:600}
     <h2>Xuất file nhập liệu</h2>
     <div class="mut">Một sheet <b>NHAP_LIEU</b> cho mọi khu vực (25 cột như PA1) + <b>TH_KK</b> (tổng hợp, chênh lệch với sổ, vị trí kho Chẵn/Lẻ) + <b>TON_SO</b>. Khu vực đã chốt lấy số chốt lần 1; khu vực chưa chốt lấy số hiện tại (có ghi chú trong file).</div>
     <div class="grid" style="margin-top:10px">
-      <div class="f"><label>Báo cáo tồn kho ngày kiểm kê (.xlsx)</label><input type="file" id="fTon" accept=".xlsx,.xls"><div class="mut" id="tonInfo">Không chọn thì TH_KK để trống phần sổ sách – dán tồn vào sheet TON_SO sau.</div></div>
+      <div class="f"><label>Báo cáo tồn kho ngày kiểm kê (.xlsx)</label><input type="file" id="fTon" accept=".xlsx,.xls"><div class="mut" id="tonInfo">Không chọn thì dùng tồn sổ đã nạp lên máy chủ (tab Đối chiếu sổ); nếu máy chủ cũng chưa có thì TH_KK để trống phần sổ sách.</div></div>
       <div class="f"><label>Kho tính tồn sổ</label><div id="tonKho" class="row mut">—</div></div>
     </div>
     <div class="row" style="margin:10px 0" id="expKv"></div>
@@ -205,6 +237,7 @@ $('tabs').onclick = function (e) {
   document.querySelectorAll('#tabs button').forEach(function (x) { x.classList.toggle('on', x === b); });
   document.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('hide', x.id !== 't-' + b.dataset.tab); });
   if (b.dataset.tab === 'xuat') renderKvPick();
+  if (b.dataset.tab === 'dc' && !DC.data) loadDc();
 };
 
 /* ---------- ĐIỀU PHỐI ---------- */
@@ -224,19 +257,22 @@ function renderOv() {
   var r = st.ov, nDay = 0, nDong = 0, nLech = 0, nChot = 0;
   var h = r.kvs.map(function (k) {
     if (k.chot) nChot++;
-    var rows = k.days.map(function (d) {
+    var chips = k.days.map(function (d) {
       nDay++;
-      var cell = function (g) { var x = d.g[g]; if (!x) return '—'; var s = x.st; return '<span class="st st-' + s + '">' + lbl[s] + '</span> ' + x.done + '/' + d.n; };
-      var both = k.soNhom === 2 ? d.g[1] && d.g[1].st === 'dong' && d.g[2] && d.g[2].st === 'dong' : d.g[1] && d.g[1].st === 'dong';
-      if (both) nDong++;
-      var l = k.soNhom === 2 && both ? (+d.g[1].lech ? (nLech++, '<span class="st st-lech">' + d.g[1].lech + ' mã lệch</span>') : '<span class="ok">Khớp</span>') : '';
-      return '<tr><td><b>' + esc(d.day) + '</b></td><td>' + d.n + '</td><td>' + cell(1) + '</td><td>' + (k.soNhom === 2 ? cell(2) : '—') + '</td><td>' + l + '</td></tr>';
+      var g1 = d.g[1] || {}, g2 = d.g[2] || {}, two = k.soNhom === 2;
+      var closed = two ? g1.st === 'dong' && g2.st === 'dong' : g1.st === 'dong', lech = two && closed && +g1.lech > 0;
+      if (closed) nDong++; if (lech) nLech++;
+      var any = g1.done || g2.done || g1.st === 'dong' || g2.st === 'dong';
+      var cls = lech ? 'lech' : closed ? 'dong' : any ? 'dang' : '';
+      var t = function (g) { return (g.st === 'dong' ? '✓' : (g.done || 0)) + (g.st === 'dong' ? '' : '/' + d.n); };
+      var tip = d.day + ' · ' + d.n + ' dòng · N1: ' + (lbl[g1.st] || '') + ' ' + (g1.done || 0) + '/' + d.n + (two ? ' · N2: ' + (lbl[g2.st] || '') + ' ' + (g2.done || 0) + '/' + d.n : '') + (lech ? ' · lệch ' + g1.lech + ' mã' : '');
+      return '<div class="dc ' + cls + '" title="' + esc(tip) + '"><b>' + esc(d.day) + (lech ? ' · ' + g1.lech + '≠' : '') + '</b>' + t(g1) + (two ? ' · ' + t(g2) : '') + '</div>';
     }).join('');
     var allDone = k.days.every(function (d) { for (var g = 1; g <= k.soNhom; g++) if (!d.g[g] || d.g[g].st !== 'dong') return false; return k.soNhom < 2 || !(+d.g[1].lech); });
     var btn = !isQt() ? '' : k.chot ? '<button class="line sm" data-unchot="' + esc(k.kv) + '">Mở chốt</button>' : '<button class="' + (allDone ? 'acc' : 'line') + ' sm" data-chot="' + esc(k.kv) + '">Chốt lần 1</button>';
-    return '<div class="kvb"><div class="kvh"><b>' + esc(k.kv) + '</b><span class="mut">' + esc(k.kho || '') + ' · ' + k.soNhom + ' nhóm · ' + k.days.length + ' dãy</span>' +
-      (k.chot ? '<span class="st st-dong">Đã chốt lần 1 · ' + esc(k.chot.luc) + '</span>' : allDone ? '<span class="st st-dong">Sẵn sàng chốt</span>' : '') + '<span style="flex:1"></span>' + btn + '</div>' +
-      '<div style="overflow:auto"><table><thead><tr><th>Dãy</th><th>Dòng</th><th>Nhóm 1</th><th>Nhóm 2</th><th>So 2 nhóm</th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="mut" style="padding:6px 12px" id="iss-' + esc(k.kv) + '"></div></div>';
+    return '<div class="kvb"><div class="kvh"><b>' + esc(k.kv) + '</b><span class="mut">' + k.soNhom + ' nhóm · ' + k.days.length + ' dãy</span>' +
+      (k.chot ? '<span class="st st-dong">🔒 ' + esc(String(k.chot.luc).slice(11, 16)) + '</span>' : allDone ? '<span class="st st-dong">Sẵn sàng</span>' : '') + '<span style="flex:1"></span>' + btn + '</div>' +
+      '<div class="chips">' + chips + '</div><div class="mut" style="padding:0 10px 6px" id="iss-' + esc(k.kv) + '"></div></div>';
   }).join('');
   $('ovKv').innerHTML = h;
   $('ovSum').innerHTML = [['Dãy đã đóng (đủ nhóm)', nDong + '/' + nDay], ['Dãy lệch 2 nhóm', nLech], ['Khu vực đã chốt', nChot + '/' + r.kvs.length], ['Lượt ghi', r.nLog]].map(function (x) { return '<div class="card" style="margin:0;padding:10px 14px"><div class="mut">' + x[0] + '</div><b style="font-size:22px">' + x[1] + '</b></div>'; }).join('');
@@ -269,6 +305,75 @@ $('ovKv').onclick = function (e) {
   }).catch(function (e2) { alert(e2.message); b.disabled = false; });
 };
 
+/* ---------- ĐỐI CHIẾU SỔ ---------- */
+var DC = { data: null, f: 'all', tonStock: null };
+var STL = { khop: ['Khớp', 'st-dong'], lech: ['Lệch', 'st-lech'], dang: ['Đang đếm', 'st-dang'], ngoai: ['Không có trên app', 'st-chua'] };
+function fmtN(n) { return n == null || n === '' ? '' : Number(n).toLocaleString('vi-VN', { maximumFractionDigits: 3 }); }
+function loadDc() {
+  if (!st.t) return;
+  $('dcMsg').textContent = 'Đang tải…';
+  return api({ a: 'adm_doichieu' }).then(function (r) {
+    if (!r.ok) { $('dcMsg').textContent = r.error; return; }
+    if (r.empty) { DC.data = null; $('dcMsg').textContent = ''; $('dcTonInfo').innerHTML = '<span class="wa">Chưa có tồn sổ trên máy chủ.</span> ' + (isQt() ? 'Mở mục "Nạp tồn sổ lên máy chủ" ở trên.' : 'Kế toán cần nạp tồn sổ.'); $('dcSum').innerHTML = ''; $('dcT').tBodies[0].innerHTML = ''; return; }
+    DC.data = r; $('dcMsg').textContent = 'Cập nhật ' + String(r.t).slice(11, 19);
+    $('dcTonInfo').textContent = 'Tồn sổ nạp lúc ' + r.tonLuc + '.';
+    var kvs = {}; r.rows.forEach(function (x) { String(x[10]).split(', ').forEach(function (k) { if (k) kvs[k] = 1; }); });
+    var cur = $('dcKv').value; $('dcKv').innerHTML = '<option value="">Tất cả khu vực</option>' + Object.keys(kvs).sort(function (a, b) { return a.localeCompare(b, 'vi', { numeric: true }); }).map(function (k) { return '<option' + (k === cur ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('');
+    renderDc();
+  }).catch(function (e) { $('dcMsg').textContent = e.message; });
+}
+function dcFiltered() {
+  var r = DC.data; if (!r) return [];
+  var q = $('dcQ').value.trim().toLowerCase(), kv = $('dcKv').value, onlyDone = $('dcCho').checked;
+  return r.rows.filter(function (x) {
+    if (DC.f !== 'all' && x[7] !== DC.f) return false;
+    if (kv && String(x[10]).split(', ').indexOf(kv) < 0) return false;
+    if (onlyDone && x[7] === 'dang') return false;
+    if (q && (String(x[0]) + ' ' + String(x[1])).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+}
+function renderDc() {
+  var r = DC.data; if (!r) return;
+  var s = r.sum, cards = [['all', 'Tất cả mã', r.rows.length], ['lech', 'Lệch', s.lech], ['khop', 'Khớp', s.khop], ['dang', 'Đang đếm', s.dang], ['ngoai', 'Có tồn, không có trên app', s.ngoai]];
+  $('dcSum').innerHTML = cards.map(function (c) { return '<div class="card' + (DC.f === c[0] ? ' on' : '') + '" data-f="' + c[0] + '"><div class="mut">' + c[1] + '</div><b style="font-size:20px">' + fmtN(c[2]) + '</b></div>'; }).join('') +
+    '<div class="card" style="cursor:default"><div class="mut">Giá trị chênh (không tính mã đang đếm)</div><b style="font-size:20px;color:' + (s.gtChenh < 0 ? 'var(--bad)' : 'var(--acc)') + '">' + fmtN(s.gtChenh) + '</b></div>';
+  var rows = dcFiltered(), show = rows.slice(0, 600);
+  $('dcCount').textContent = rows.length.toLocaleString('vi-VN') + ' mã' + (rows.length > 600 ? ' (hiện 600 mã chênh nhiều nhất – tải CSV để xem đủ)' : '');
+  $('dcT').tBodies[0].innerHTML = show.map(function (x) {
+    var sl = STL[x[7]] || ['', ''];
+    return '<tr><td><b>' + esc(x[0]) + '</b></td><td>' + esc(x[1]) + '</td><td>' + esc(x[2]) + '</td><td class="num">' + fmtN(x[3]) + '</td><td class="num">' + fmtN(x[4]) + '</td><td class="num ' + (x[5] < 0 ? 'no' : x[5] > 0 ? 'wa' : '') + '">' + fmtN(x[5]) + '</td><td class="num">' + fmtN(x[6]) + '</td><td><span class="st ' + sl[1] + '">' + sl[0] + '</span>' + (x[8] ? ' <span class="mut">còn ' + x[8] + ' vị trí</span>' : '') + (x[9] ? ' <span class="no">' + x[9] + ' vị trí lệch 2 nhóm</span>' : '') + '</td><td>' + esc(x[10]) + '</td><td>' + esc(x[11]) + '</td></tr>';
+  }).join('');
+}
+$('dcSum').onclick = function (e) { var c = e.target.closest('[data-f]'); if (c) { DC.f = c.dataset.f; renderDc(); } };
+['dcQ', 'dcKv', 'dcCho'].forEach(function (id) { $(id).addEventListener(id === 'dcQ' ? 'input' : 'change', renderDc); });
+$('dcLoad').onclick = loadDc;
+setInterval(function () { if ($('dcAuto').checked && st.t && !document.hidden && !$('t-dc').classList.contains('hide')) loadDc(); }, 60000);
+$('dcCsv').onclick = function () {
+  var rows = dcFiltered(); if (!rows.length) return;
+  csv('Doi_chieu_so_sach.csv', [['Mã', 'Tên', 'ĐVT', 'Tồn sổ', 'Kiểm kê', 'Chênh lệch', 'Giá trị chênh', 'Tình trạng', 'Vị trí chưa đếm', 'Vị trí lệch 2 nhóm', 'Khu vực', 'Dãy']].concat(rows.map(function (x) { return [x[0], x[1], x[2], x[3], x[4], x[5], x[6], (STL[x[7]] || [''])[0], x[8], x[9], x[10], x[11]]; })));
+};
+$('dcTon').onchange = function () {
+  var f = this.files[0]; if (!f) return;
+  f.arrayBuffer().then(function (b) {
+    DC.tonStock = K.parseStock(K.read(new Uint8Array(b)));
+    $('dcTonKho').innerHTML = DC.tonStock.khos.map(function (k) { return '<label><input type="checkbox" value="' + esc(k) + '" checked> ' + esc(k) + '</label>'; }).join(' ') + ' · ' + DC.tonStock.rows.length.toLocaleString('vi-VN') + ' dòng';
+  }).catch(function (e) { $('dcTonMsg').innerHTML = '<span class="no">' + esc(e.message) + '</span>'; });
+};
+$('dcTonPush').onclick = function () {
+  if (!DC.tonStock) { $('dcTonMsg').textContent = 'Chọn file tồn kho trước.'; return; }
+  var khos = []; $('dcTonKho').querySelectorAll('input:checked').forEach(function (i) { khos.push(i.value); });
+  var luc = new Date().toLocaleString('vi-VN');
+  var rows = DC.tonStock.rows.filter(function (t) { return khos.indexOf(t.kho) >= 0; }).map(function (t) { return [t.ma, t.ten, t.kho, t.sl, t.gt || 0, luc]; });
+  var parts = chunks(rows, 2500), i = 0; $('dcTonPush').disabled = true;
+  (function next() {
+    if (i >= parts.length) { $('dcTonMsg').innerHTML = '<span class="ok">Đã nạp ' + rows.length.toLocaleString('vi-VN') + ' dòng tồn (' + esc(khos.join(', ')) + ').</span>'; $('dcTonPush').disabled = false; loadDc(); return; }
+    $('dcTonMsg').textContent = 'Đang gửi ' + (i + 1) + '/' + parts.length + '…';
+    api({ a: 'adm_put', sheet: 'TON', first: i === 0, rows: parts[i] }).then(function (r) { if (!r.ok) throw new Error(r.error); i++; next(); })
+      .catch(function (e) { $('dcTonMsg').innerHTML = '<span class="no">' + esc(e.message) + '</span>'; $('dcTonPush').disabled = false; });
+  })();
+};
+
 /* ---------- XUẤT FILE & IN PHIẾU ---------- */
 function renderKvPick() {
   if (!st.ov) return;
@@ -297,7 +402,7 @@ function slipCfg() {
 }
 var dmCache = null;
 function getData(kvs) {
-  return api({ a: 'adm_data', kvs: kvs, dm: !dmCache }).then(function (r) { if (!r.ok) throw new Error(r.error); if (r.dm) dmCache = r.dm; r.dm = dmCache; return r; });
+  return api({ a: 'adm_data', kvs: kvs, dm: !dmCache, ton: true }).then(function (r) { if (!r.ok) throw new Error(r.error); if (r.dm) dmCache = r.dm; r.dm = dmCache; return r; });
 }
 $('btnSlip').onclick = function () {
   var kvs = picked('slipKv'); if (!kvs.length) { $('slipMsg').textContent = 'Chọn ít nhất 1 khu vực đã chốt.'; return; }
@@ -328,7 +433,7 @@ $('btnExp').onclick = function () {
     return X2.entryWorkbook(window.ExcelJS, d, d.dm, st.stock, { khos: khos }).then(function (o) {
       var ky = (d.ky || 'ky').replace(/[^\w\-]+/g, '_');
       save('Nhap_lieu_PA2_' + ky + '.xlsx', o.buf);
-      $('expMsg').innerHTML = '<span class="ok">Đã xuất ' + o.nRows.toLocaleString('vi-VN') + ' dòng, ' + o.nCodes.toLocaleString('vi-VN') + ' mã trong TH_KK.</span>' + (d.live.length ? ' <span class="wa">Khu vực chưa chốt (lấy số hiện tại): ' + esc(d.live.join(', ')) + '</span>' : '') + (st.stock ? '' : ' <span class="wa">Chưa có tồn sổ.</span>');
+      $('expMsg').innerHTML = '<span class="ok">Đã xuất ' + o.nRows.toLocaleString('vi-VN') + ' dòng, ' + o.nCodes.toLocaleString('vi-VN') + ' mã trong TH_KK.</span>' + (d.live.length ? ' <span class="wa">Khu vực chưa chốt (lấy số hiện tại): ' + esc(d.live.join(', ')) + '</span>' : '') + (st.stock ? '' : d.ton && d.ton.length ? ' <span class="mut">Tồn sổ lấy từ máy chủ.</span>' : ' <span class="wa">Chưa có tồn sổ.</span>');
     });
   }).catch(function (e) { $('expMsg').innerHTML = '<span class="no">' + esc(e.message) + '</span>'; })
     .then(function () { $('btnExp').disabled = false; });

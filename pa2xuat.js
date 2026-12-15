@@ -92,6 +92,10 @@
   /* ---------- File nhập liệu PA2: 1 sheet NHAP_LIEU + TH_KK + TON_SO + DM + _META ---------- */
   function entryWorkbook(ExcelJS, data, dmRows, stock, opt) {
     opt = opt || {};
+    if (!stock && data.ton && data.ton.length) {
+      var kh0 = []; data.ton.forEach(function (t) { if (kh0.indexOf(t.kho) < 0) kh0.push(t.kho); });
+      stock = { rows: data.ton, khos: kh0.sort() };
+    }
     var dmMap = {}; dmRows.forEach(function (r) { dmMap[up(r[0])] = { ma: up(r[0]), ten: r[1], dvt: r[2], qc: r[3], th: r[4], nc: r[5] }; });
     var rows = buildEntries(data, dmMap, null);
     var wb = new ExcelJS.Workbook(); wb.creator = 'Kiểm kê PA2'; wb.calcProperties = { fullCalcOnLoad: true };
@@ -123,6 +127,40 @@
       if (e.phieu !== prevPh) for (var c2 = 1; c2 <= ENTRY.length; c2++) row.getCell(c2).border = { top: { style: 'medium', color: { argb: 'FF' + T.acc } } };
       prevPh = e.phieu; r++;
     });
+    var R0 = r, NB = opt.blankRows == null ? 300 : opt.blankRows;
+    (function () { var kh = opt.khos && opt.khos.length ? opt.khos : (stock ? stock.khos : []), s = {}; rows.forEach(function (e) { if (e.mc) s[e.mc] = 1; }); if (stock) stock.rows.forEach(function (t) { if (kh.indexOf(t.kho) >= 0) s[t.ma] = 1; }); opt._thN = Object.keys(s).length; })();
+    var kvAll = (data.allKvs || []).slice(); rows.forEach(function (e) { if (kvAll.indexOf(e.kv) < 0) kvAll.push(e.kv); }); kvAll.sort(kvSort);
+    var dsN = 1 + (function () { var s = {}; data.lines.forEach(function (l) { s[l.dot] = 1; }); return Object.keys(s).length; })();
+    var IN = 'E8F1FB';
+    for (var b = 0; b < NB; b++, r++) {
+      var row2 = ws.getRow(r), G = '$' + EC['D-Ô-T'] + r, Kc = '$' + EC['Mã hàng'] + r, Lc = '$' + EC['Mã đánh lại'] + r, Mc = '$' + EC['Mã chốt'] + r, H = '$' + EC['Dãy'] + r;
+      var n1b = EC['SL kiểm kê nhóm 1'] + r, n2b = EC['SL kiểm kê nhóm 2'] + r, gb = EC['Số nhóm'] + r;
+      var lk = function (col, parse) { return { formula: 'IF(' + G + '="","",IFERROR(INDEX(DS!$' + col + ':$' + col + ',MATCH(' + G + ',DS!$A:$A,0))&"",' + parse + '))' }; };
+      row2.getCell(ci('Dãy')).value = lk('B', 'IFERROR(LEFT(' + G + ',FIND("-",' + G + ')-1),' + G + ')');
+      row2.getCell(ci('Ô')).value = lk('C', 'IFERROR(MID(' + G + ',FIND("-",' + G + ')+1,FIND("-",' + G + ',FIND("-",' + G + ')+1)-FIND("-",' + G + ')-1),"")');
+      row2.getCell(ci('Tầng')).value = lk('D', 'IFERROR(MID(' + G + ',FIND("-",' + G + ',FIND("-",' + G + ')+1)+1,10),"")');
+      row2.getCell(ci('Kho')).value = { formula: 'IF(' + H + '="","",IFERROR(INDEX(DS!$E:$E,MATCH(' + H + ',DS!$B:$B,0)),""))' };
+      row2.getCell(ci('Mã chốt')).value = { formula: 'IF(' + Lc + '<>"",' + Lc + ',IF(' + Kc + '<>"",' + Kc + ',""))' };
+      row2.getCell(ci('Tên hàng hóa')).value = { formula: 'IF(' + Mc + '="","",IFERROR(VLOOKUP(' + Mc + ',DM!$A:$B,2,FALSE),"(ngoài danh mục)"))' };
+      row2.getCell(ci('ĐVT')).value = { formula: 'IF(' + Mc + '="","",IFERROR(VLOOKUP(' + Mc + ',DM!$A:$C,3,FALSE),""))' };
+      row2.getCell(ci('So sánh 1 (N1 - N2)')).value = { formula: 'IF(AND(' + gb + '=2,ISNUMBER(' + n1b + '),ISNUMBER(' + n2b + ')),' + n1b + '-' + n2b + ',"")' };
+      row2.getCell(ci('SL chốt lần 1')).value = { formula: 'IF(' + gb + '=2,IF(AND(ISNUMBER(' + n1b + '),ISNUMBER(' + n2b + '),' + n1b + '=' + n2b + '),' + n1b + ',""),IF(ISNUMBER(' + n1b + '),' + n1b + ',""))' };
+      row2.getCell(ci('SL chốt')).value = { formula: 'IF(ISNUMBER(' + EC['SL chốt lần 2'] + r + '),' + EC['SL chốt lần 2'] + r + ',' + EC['SL chốt lần 1'] + r + ')' };
+      row2.getCell(ci('Có trong TH_KK')).value = { formula: 'IF(' + Mc + '="","",IF(COUNTIF(TH_KK!$A:$A,' + Mc + ')>0,"Có","Chưa"))' };
+      for (var c5 = 1; c5 <= ENTRY.length; c5++) {
+        var cl5 = row2.getCell(c5); cl5.font = F({ size: 10.5 });
+        if (['Khu vực', 'D-Ô-T', 'Mã hàng', 'Mã đánh lại', 'SL kiểm kê nhóm 1', 'SL chốt lần 2', 'Ghi chú', 'Số nhóm'].indexOf(ENTRY[c5 - 1]) >= 0) cl5.fill = solid(IN);
+      }
+      if (b === 0) for (var c6 = 1; c6 <= ENTRY.length; c6++) row2.getCell(c6).border = { top: { style: 'medium', color: { argb: 'FF2F6FB0' } } };
+    }
+    if (NB) {
+      var rb = R0 + ':' + (R0 + NB - 1), rng = function (n) { return EC[n] + R0 + ':' + EC[n] + (R0 + NB - 1); };
+      ws.dataValidations.add(rng('Khu vực'), { type: 'list', allowBlank: true, showErrorMessage: true, errorTitle: 'Khu vực', error: 'Chọn khu vực trong danh sách', formulae: ['"' + kvAll.join(',') + '"'] });
+      ws.dataValidations.add(rng('D-Ô-T'), { type: 'list', allowBlank: true, showErrorMessage: true, errorStyle: 'warning', errorTitle: 'Vị trí mới', error: 'Vị trí không có trong danh sách vị trí – vẫn ghi được (bấm Yes). Gõ dạng A07-01-1.', formulae: ['DS!$A$2:$A$' + dsN] });
+      ws.dataValidations.add(rng('Mã hàng'), { type: 'list', allowBlank: true, showErrorMessage: true, errorStyle: 'warning', errorTitle: 'Mã mới', error: 'Mã không có trong TH_KK – vẫn ghi được (bấm Yes).', formulae: ['TH_KK!$A$6:$A$' + (5 + Math.max(1, opt._thN || 6000))] });
+      ws.dataValidations.add(rng('Số nhóm'), { type: 'list', allowBlank: true, formulae: ['"1,2"'] });
+      ws.getCell(EC['Số phiếu'] + R0).value = 'NHẬP THÊM'; ws.getCell(EC['Số phiếu'] + R0).font = F({ bold: true, size: 10, color: { argb: 'FF2F6FB0' } });
+    }
     var R = Math.max(2, r - 1);
     ['SL kiểm kê nhóm 1', 'SL kiểm kê nhóm 2', 'SL chốt lần 1', 'SL chốt lần 2'].forEach(function (h) {
       ws.dataValidations.add(EC[h] + '2:' + EC[h] + (R + 300), { type: 'decimal', operator: 'greaterThanOrEqual', allowBlank: true, showErrorMessage: true, errorTitle: 'Số lượng', error: 'Nhập số hoặc công thức, ví dụ =5*24+3', formulae: [0] });
@@ -195,6 +233,12 @@
     th.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5, column: head.length } };
     th.addConditionalFormatting({ ref: colL(cDiff) + n0 + ':' + colL(cSt) + n1, rules: [{ type: 'expression', priority: 1, formulae: ['ROUND($' + colL(cDiff) + n0 + ',3)<>0'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFF6D5D1' } }, font: { color: { argb: 'FF9C2B20' }, bold: true } } }] });
 
+    /* ---- DS: danh sách vị trí (cho ô chọn D-Ô-T ở dòng nhập thêm) ---- */
+    var ds = wb.addWorksheet('DS', { state: 'hidden' });
+    ds.addRow(['D-Ô-T', 'Dãy', 'Ô', 'Tầng', 'Kho', 'Khu vực']);
+    var seenDot = {}; data.lines.slice().sort(function (a, b) { return kvSort(a.kv, b.kv) || a.stt - b.stt; }).forEach(function (l) {
+      if (seenDot[l.dot]) return; seenDot[l.dot] = 1; ds.addRow([l.dot, l.day, l.o || '', l.tang || '', l.kho || '', l.kv]);
+    });
     /* ---- DM, _META ---- */
     var dm = wb.addWorksheet('DM', { state: 'hidden' });
     dm.addRow(['Mã', 'Tên', 'ĐVT', 'Quy cách', 'Thương hiệu', 'Nhóm chính']);
